@@ -17,6 +17,11 @@ export const box = (w, h, d) => new T.BoxGeometry(w, h, d), ball = (r, a = 14, b
 export const plate = (w, h) => new T.PlaneGeometry(w, h)
 // A flat outline [[x, y]...] pushed through d metres, with soft edges
 export function slab(points, d, bevel = 0, holes = []) { const s = new T.Shape(points.map(p => new T.Vector2(...p))); for (const h of holes) s.holes.push(new T.Path(h.map(p => new T.Vector2(...p)))); const g = new T.ExtrudeGeometry(s, { depth: d - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 }); g.translate(0, 0, -d / 2 + bevel); return g }
+// Outlines with round corners, and the same a little wider
+export const soft = (P, r) => P.flatMap((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]], l = Math.hypot(...u), m = Math.hypot(...v), A = [p[0] + u[0] / l * r, p[1] + u[1] / l * r], B = [p[0] + v[0] / m * r, p[1] + v[1] / m * r]; return [0, .25, .5, .75, 1].map(t => [(1 - t) ** 2 * A[0] + 2 * t * (1 - t) * p[0] + t * t * B[0], (1 - t) ** 2 * A[1] + 2 * t * (1 - t) * p[1] + t * t * B[1]]) })
+export const wider = (P, d) => P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], n = (q, w) => { const x = w[0] - q[0], y = w[1] - q[1], l = Math.hypot(x, y); return [y / l, -x / l] }, u = n(a, p), v = n(p, b), k = 1 + u[0] * v[0] + u[1] * v[1]; return [p[0] + (u[0] + v[0]) / k * d, p[1] + (u[1] + v[1]) / k * d] })
+// [left, right, low, high]
+export const rect = ([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]]
 // A bent tube through points [x, y, z, radius]
 export function limb(points, sides = 8, fine = 1) {
   const P = [], n = points.length, get = i => points[Math.max(0, Math.min(n - 1, i))]
@@ -55,6 +60,10 @@ export function geometry(parts) {
   }
   const G = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3)); return G
 }
-export const paint = new T.MeshLambertMaterial({ vertexColors: true }), gloss = new T.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: 0x554c40 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+// The lamp in the camper shines on things and people too: its place in the world and its strength
+export const INDOOR = { value: new T.Vector4() }
+const indoor = m => { m.onBeforeCompile = s => { s.uniforms.uIndoor = INDOOR; s.fragmentShader = 'uniform vec4 uIndoor;\n' + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (uIndoor.w > .01) { vec3 d = (viewMatrix * vec4(uIndoor.xyz, 1.)).xyz + vViewPosition; float q = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .74, .42) * uIndoor.w * max(0., dot(normal, normalize(d)) * .85 + .12) / (.5 + q) * smoothstep(10., 5., q); }`) }; return m }
+export const paint = indoor(new T.MeshLambertMaterial({ vertexColors: true })), gloss = indoor(new T.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: 0x554c40 })), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
 export function build(parts, material = paint, shadow = true) { const m = new T.Mesh(geometry(parts), material); m.castShadow = shadow; m.receiveShadow = true; return m }
 export function canvas(w, h, draw, repeat) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t }

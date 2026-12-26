@@ -39,7 +39,7 @@ function happen(n, a) {
   if (n === 'howl' && view.zoo[a[0]]) view.zoo[a[0]].m2.howl = 2; if (n === 'smash') view.shake(.8); if (n === 'swipe' && a[1]) view.shake(.4); const me2 = a[1] === cx.mine; if (n === 'grab') { touch.say(me2 ? 'Орел схопив тебе!' : name(a[1]) + ' полетів з орлом!', 3); if (me2) view.shake(.8) } if (n === 'fangs') touch.say(me2 ? 'Тебе вкусила змія' : name(a[1]) + ' отруєний', 3); if (n === 'bite2' && me2) view.shake(.5); if (n === 'munch') touch.say('Ведмідь їсть котлету')
   if (n === 'done') setTimeout(picture, 2600)
   if (n === 'names') cx.names = a; if (n === 'bye') { touch.say('Господар закінчив поїздку', 9); setTimeout(() => location.reload(), 2500) } if (n === 'came' && a[0] !== cx.mine) touch.say((a[1] || 'Друг') + ' у кемпері'); if (n === 'gone') touch.say((a[1] || 'Друг') + ' поїхав додому'); if (n === 'tape') touch.say(a[0] ? 'Касета: ' + TAPES[a[0] - 1] : 'Тиша')
-  if (n === 'sit' && mine) { me.yaw = view.heading + (a[1] === 2 ? Math.PI : 0); me.pitch = 0 }
+  if (n === 'sit' && mine) { me.yaw = view.heading + (a[1] === 2 ? Math.PI : 0); me.pitch = a[1] ? 0 : -.15 }
 }
 const TAPES = ['«Дорога 66»', '«Неон»', '«Повільний вечір»']
 

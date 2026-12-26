@@ -3,7 +3,7 @@ import * as T from 'three'
 import * as W from './world.js'
 import { build, geometry, box, round, ball, pill, tube, ring, limb, slab, lathe, plate, canvas, paint, gloss, lump, AIR } from './shapes.js'
 import { TYPES, THINGS } from './kinds.js'
-import { doorLeaf } from './camper.js'
+import { doorLeaf, wheelShape } from './camper.js'
 import { boulder } from './land.js'
 
 const C = { wood: '#a9743f', pale: '#cf9d62', dark: '#6b4528', steel: '#b4b7b4', black: '#29282b', red: '#c23a26', cream: '#efe3c6' }, c = new T.Color(), R = Math.PI / 2
@@ -16,7 +16,7 @@ export function createThing(type) {
   if (type === 'scrap') P.push([round(.34, .012, .48, .005), (x, y, z) => c.set('#8d9296').lerp(RUST, W.fbm(x * 9, z * 9, 3)), 0, 0, 0], [round(.02, .03, .46, .004), '#6f7478', -.1, .014, 0], [round(.02, .03, .46, .004), '#6f7478', .1, .014, 0])
   if (type === 'oil') P.push([tube(.085, .085, .22, 18), '#2f6f8f', 0, -.01, 0], [tube(.087, .087, .1, 18), '#f0d060', 0, 0, 0], [tube(.03, .085, .03, 14), C.steel, 0, .11, 0], [tube(.02, .02, .03, 10), C.red, 0, .135, 0])
   if (type === 'fuel') P.push([round(.18, .3, .26, .035, 2), C.red, 0, -.02, 0], [round(.184, .02, .2, .008), '#8f2318', 0, .03, 0], [round(.184, .02, .2, .008), '#8f2318', 0, -.07, 0], [limb([[0, .13, -.07, .014], [0, .165, -.04, .014], [0, .165, .04, .014], [0, .13, .07, .014]], 6, 2), '#8f2318'], [tube(.025, .03, .05, 10), C.black, 0, .14, -.1, -.4])
-  if (type === 'wheel') P.push([lathe([[.2, -.11], [.3, -.12], [.37, -.115], [.4, -.07], [.4, .07], [.37, .115], [.3, .12], [.2, .11]], 26), '#29282d'], [tube(.23, .23, .14, 20), C.cream], [tube(.08, .08, .2, 12), C.steel])
+  if (type === 'wheel') P.push([wheelShape(), '#fff', 0, 0, 0, 0, 0, Math.PI / 2, { size: [.82, .82, .82] }])
   if (type === 'meat') P.push([lathe([[0, -.012], [.07, -.012], [.076, 0], [.07, .012], [0, .014]], 16), '#8a4a28', 0, -.004, 0], [lathe([[0, -.025], [.066, -.025], [.075, -.014], [0, -.012]], 16), '#e0a95c'], [lathe([[.076, .008], [.07, .024], [.04, .05], [0, .058]], 16), '#dc9c4a'], [lathe([[.08, .004], [.086, .008], [.07, .014]], 9), '#7fae3f'])
   if (type === 'soda') P.push([tube(.033, .033, .1, 14), '#e2632c', 0, 0, 0], [tube(.034, .034, .03, 14), '#fff1cf', 0, .004, 0], [tube(.026, .033, .01, 14), C.steel, 0, .055, 0], [tube(.033, .026, .01, 14), C.steel, 0, -.055, 0])
   if (type === 'kit') P.push([round(.3, .2, .16, .03, 2), '#f4efe2'], [round(.05, .11, .165, .004), C.red], [round(.12, .04, .166, .004), C.red], [limb([[-.06, .1, 0, .011], [-.05, .13, 0, .011], [.05, .13, 0, .011], [.06, .1, 0, .011]], 6), C.black])

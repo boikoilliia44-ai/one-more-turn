@@ -32,7 +32,7 @@ export const GRAIN = { value: null }, FOGGY = { value: 0 }
 const LAWN = [C('#8aa545'), C('#587d30')], uniforms = { uGrain: GRAIN, uLawnA: { value: LAWN[0] }, uLawnB: { value: LAWN[1] } }
 // Photographed stone and gravel (lib/LICENSE-textures.txt): red and green lean the light, blue is light and dark. The colours stay ours
 const plain = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); plain.needsUpdate = true
-export const SKIN = Object.fromEntries(['rock', 'cliff', 'trail'].map(n => [n, { value: plain }]))
+export const SKIN = Object.fromEntries(['rock', 'cliff', 'trail', 'salon'].map(n => [n, { value: plain }]))
 export const skins = () => Promise.all(Object.keys(SKIN).map(n => new T.TextureLoader().loadAsync('tex/' + n + '.jpg').then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; SKIN[n].value = t }, () => {})))
 // The three sides of a point p, by the weights w of its normal. The lean comes out along the axes of p
 const SIDES = `vec3 sides(sampler2D flat_, sampler2D side_, vec3 p, vec3 w, float a, float b, out vec3 lean) {

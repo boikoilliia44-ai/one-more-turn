@@ -2,7 +2,7 @@
 import * as T from 'three'
 import * as W from './world.js'
 import { V, FLAG, WINCH, M, BIT, SEATS, HOOKS, THINGS, TYPES, N, PEOPLE, NB, beastAt, manAt, thingAt, STOWED, HELD, SET } from './kinds.js'
-import { createCamper } from './camper.js'
+import { createCamper, RIM } from './camper.js'
 import { createPerson, posePerson, createArms, lookOf } from './folkmodels.js'
 import { createThing, createHook, createRope, createScenery } from './stuff.js'
 import { canvas } from './shapes.js'
@@ -60,7 +60,7 @@ export function createView(stage, phone) {
     if (look !== F[o + M.look]) { look = F[o + M.look]; if (arms) own.clear(); arms = createArms(lookOf(look)); for (const A of arms) own.add(A.root) }
     const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = mine >= 0 && !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0)
     if (own.visible) {
-      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * .235, Math.sin(f) * .235, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
+      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * RIM, Math.sin(f) * RIM, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
       else {
         own.position.copy(eye.position); own.quaternion.copy(eye.quaternion); own.updateMatrixWorld(true); arms.forEach((A, i) => { const s = i ? 1 : -1; sh[i].set(s * .27, -.42, .12); A.root.visible = true
           if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; to.set(F[u + 1], F[u + 2], F[u + 3]); own.worldToLocal(to); if (k.along) to.z = Math.max(to.z, -.62); to.x += s * Math.min(.38, k.size[0] + .045); to.y -= .02; to.z += .04; if (to.length() > 1.25) to.setLength(1.25) }
