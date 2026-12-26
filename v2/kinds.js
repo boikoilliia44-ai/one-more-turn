@@ -1,0 +1,47 @@
+// What the picture of the game is made of: one row of numbers that the host fills 20 to 60 times a second. Everything that is drawn is read from it.
+export const HEAD = 60, MAN = 20, PEOPLE = 4, THING = 8
+// The van: 0 time, 1-3 place, 4-7 turn, then:
+export const V = { speed: 8, rpm: 9, steer: 10, gas: 11, flags: 12, drop: 13, spin: 17, winch: 21, body: 37, engine: 38, wheel: 39, fuel: 43, stop: 44, along: 45, slip: 46, done: 50, clock: 51, wet: 52, gear: 53, clutch: 54, heat: 55, broke: 56, tape: 57, crank: 58 }
+export const FLAG = { on: 1, brake: 2, lights: 4, horn: 8, braking: 16, back: 32, door: 64, lost: 128 }
+// A winch, 8 numbers: state (0 on the bumper, 1 in a hand, 2 loose, 3 hooked), place of the hook, length, tension 0..1, motor, who
+export const WINCH = 8, STOWED = 0, HELD = 1, LOOSE = 2, SET = 3, ROPE = 28
+// A person, 20 numbers
+export const M = { used: 0, x: 1, y: 2, z: 3, yaw: 4, pitch: 5, flags: 6, seat: 7, speed: 8, item: 9, hp: 10, emote: 11, far: 12, pace: 13, hook: 14, look: 15, down: 16, talk: 17, wound: 18, state: 19 }          // state: 1 poisoned, 2 drunk, 4 smoking, 8 in the claws of the eagle
+export const BIT = { ground: 1, down: 2, van: 4, out: 8, wet: 16, use: 32 }
+
+// ---- The van, in its own metres: x right, y up from the floor, −z forward
+export const WHEELS = [[-.98, -1.95], [.98, -1.95], [-.98, 1.8], [.98, 1.8]], RADIUS = .42, SPRING = { top: -.02, long: .5 }
+export const HOOKS = [{ x: 0, y: -.12, z: -3.28 }, { x: 0, y: -.12, z: 3.26 }], DOOR = { x: 1.12, z: -.62, half: .4 }
+export const SEATS = [{ x: -.55, y: .5, z: -1.82, yaw: 0, name: 'Кермо' }, { x: .55, y: .5, z: -1.82, yaw: 0, name: 'Місце поруч' }, { x: .72, y: .5, z: .28, yaw: Math.PI, name: 'Диванчик' }, { x: .72, y: .5, z: 1.42, yaw: 0, name: 'Диванчик' }]
+// Boxes one bumps into: half sizes, then the middle
+export const BOXES = [
+  [1.12, .09, 3.02, 0, -.09, 0], [1.1, .15, .12, 0, -.13, -3.1], [1.1, .15, .1, 0, -.13, 3.1], [1.12, .05, 2.96, 0, 2.03, 0],
+  [.04, 1, 3, -1.1, 1, 0], [.04, 1, .98, 1.1, 1, -2.02], [.04, 1, 1.61, 1.1, 1, 1.39], [.04, .06, .4, 1.1, 1.94, -.62], [1.1, 1, .05, 0, 1, -2.98], [1.1, 1, .05, 0, 1, 2.98],
+  [.28, .43, .72, -.8, .43, .12], [.28, .98, .26, -.8, .98, 1.12], [.34, .03, .3, .74, .74, .85], [.36, .22, .2, .72, .22, .26], [.36, .22, .2, .72, .22, 1.44], [1.06, .24, .6, 0, .24, 2.4],
+  [1.06, .4, .2, 0, .4, -2.75], [.25, .2, .24, -.55, .2, -1.82], [.25, .2, .24, .55, .2, -1.82], [.2, .03, .38, 1.28, -.4, -.62]]
+
+// ---- Things to carry. size: half a box { x, y, z }, or r and h for a can; mass in kilograms
+const plank = { name: 'Дошка', shape: 'box', size: [.33, .05, 2.8], mass: 18, along: true }, meat = { name: 'Котлета', shape: 'can', size: [.075, .025], mass: .3, eat: 45 }
+export const TYPES = {
+  plank, log: { name: 'Колода', shape: 'log', size: [.3, 3.1], mass: 700, heavy: true }, hammer: { name: 'Молоток', shape: 'box', size: [.05, .035, .16], mass: 1.2 }, scrap: { name: 'Залізяка', shape: 'box', size: [.17, .02, .24], mass: 2.5 },
+  stone: { name: 'Камінь', shape: 'rock', size: [.32], mass: 32, form: 1 }, slab: { name: 'Важкий камінь', shape: 'rock', size: [.42], mass: 55, form: 3 }, boulder: { name: 'Брила', shape: 'rock', size: [1.05], mass: 2100, form: 2, heavy: true },
+  cobble: { name: 'Кругляк', shape: 'rock', size: [.11], mass: 2.4, form: 4 }, door: { name: 'Двері кемпера', shape: 'box', size: [.42, .98, .04], mass: 18, part: 0 }, tail: { name: 'Задня стінка', shape: 'box', size: [1.05, 1, .06], mass: 34, part: 1, along: false },
+  beer: { name: 'Пиво', shape: 'can', size: [.036, .065], mass: .5, eat: 4 }, smokes: { name: 'Цигарки', shape: 'box', size: [.045, .06, .02], mass: .1, eat: 0, smoke: true },
+  oil: { name: 'Олива', shape: 'can', size: [.085, .12], mass: 1.8 }, fuel: { name: 'Каністра', shape: 'box', size: [.09, .17, .13], mass: 5 }, wheel: { name: 'Запаска', shape: 'can', size: [.4, .12], mass: 14 },
+  meat, soda: { name: 'Газованка', shape: 'can', size: [.034, .06], mass: .35, eat: 15 }, kit: { name: 'Аптечка', shape: 'box', size: [.15, .1, .08], mass: 1.5, eat: 100 }, ball: { name: 'М’яч', shape: 'ball', size: [.12], mass: .45 },
+  box: { name: 'Холодильник', shape: 'box', size: [.26, .17, .17], mass: 4 }, chair: { name: 'Стілець', shape: 'box', size: [.24, .3, .24], mass: 3 }, radio: { name: 'Радіо', shape: 'box', size: [.15, .1, .06], mass: 1.6 }
+}
+// Which things there are. in: they start in the van, at: along the road { s, a }
+export const THINGS = [
+  { type: 'log', road: 'log' }, { type: 'plank', road: 'pile', n: 0 }, { type: 'plank', road: 'pile', n: 1 }, { type: 'plank', road: 'pile', n: 2 },
+  { type: 'hammer', in: [-.8, .92, -.35] }, { type: 'scrap', in: [-.8, .92, .05] }, { type: 'scrap', in: [-.8, .98, .05] }, { type: 'scrap', road: 'gap', a: 3.2 }, { type: 'oil', in: [-.8, 1, .5] }, { type: 'fuel', road: 'camp', a: -2.6, f: 7 }, { type: 'wheel', in: [.1, .75, 2.6] },
+  { type: 'meat', in: [.62, .82, .75] }, { type: 'meat', in: [.85, .82, .75] }, { type: 'meat', in: [.62, .82, .98] }, { type: 'meat', in: [.85, .82, .98] }, { type: 'soda', in: [.95, .86, .62] }, { type: 'soda', in: [.52, .86, .62] }, { type: 'kit', in: [-.5, .62, 2.3] },
+  { type: 'ball', road: 'camp', a: 2.7, f: 5 }, { type: 'box', road: 'camp', a: 3.6, f: 2 }, { type: 'chair', road: 'camp', a: 3.9, f: 4.4 }, { type: 'chair', road: 'camp', a: 5.6, f: 3.4 }, { type: 'radio', in: [-.35, .92, -2.75] }, { type: 'scrap', road: 'bank', a: 3.4 },
+  ...[['boulder', -2.85, .2, 0], ['boulder', .05, -.2, 0], ['boulder', 3, .3, 0], ['slab', 1.3, -1.2, 0], ['slab', -3.1, .7, 0], ['slab', 3.4, -.3, 0], ['stone', -.6, -1.3, 0], ['stone', .9, -1.1, 0], ['stone', -2.5, -1, 0], ['stone', 2.7, 1.9, 0], ['stone', .2, .9, .3], ['stone', -.7, .2, .75], ['stone', 1, -.2, .7]].map(([type, a, f, up]) => ({ type, road: 'fall', a, f, up }))]
+THINGS.push({ type: 'door', part: 0 }, { type: 'tail', part: 1 }, { type: 'beer', in: [.6, .9, 1.02] }, { type: 'beer', in: [.72, .9, 1.02] }, { type: 'beer', in: [.84, .9, 1.02] }, { type: 'smokes', in: [.35, .92, -2.75] },
+  ...[['fall', 4.2, 9], ['top', 3.6, 12], ['top', 3.8, 12.6], ['ledge', -2.6, 6], ['gap', 3.4, 40], ['gap', -3.2, 44], ['gap', 3, 52], ['dry', 3.2, 30], ['dry', -3, 60], ['dry', 3.3, 96], ['dry', -3.1, 140], ['ridge', 3, -22]].map(([road, a, f]) => ({ type: 'cobble', road, a, f, loose: true })))
+// ---- Who lives here. road and f: where along the road, a: how far to the right. A beast in a frame: type + 1 or 0, place, heading, state, steps, how far the state has come
+export const BEAST = 8, BEASTS = [{ type: 'bear', road: 'gap', f: 56, a: 10 }, { type: 'bear', road: 'dry', f: 205, a: -9 }, { type: 'moose', road: 'dry', f: 38, a: .4 }, { type: 'eagle', road: 'ledge', f: 8, a: 0 }, { type: 'eagle', road: 'ridge', f: 6, a: 0 }, ...[0, 1, 2].map(n => ({ type: 'wolf', road: 'dry', f: 128 + n * 4, a: n % 2 ? 13 : -13, n })),
+  ...[['fall', 12, 4.3], ['top', 7, 4], ['gap', -16, -4.4], ['swamp', 18, -4.4], ['swamp', 72, 4.6], ['swamp', 116, 4.2]].map(([road, f, a]) => ({ type: 'snake', road, f, a }))]
+export const KIND = ['bear', 'moose', 'eagle', 'wolf', 'snake'], NB = BEASTS.length, CALM = 0, ALERT = 1, CHASE = 2, HIT = 3, EAT = 4, FLEE = 5, DOWN = 6, CARRY = 7
+export const N = THINGS.length, SIZE = HEAD + PEOPLE * MAN + N * THING + NB * BEAST, beastAt = i => HEAD + PEOPLE * MAN + N * THING + i * BEAST, manAt = i => HEAD + i * MAN, thingAt = i => HEAD + PEOPLE * MAN + i * THING
