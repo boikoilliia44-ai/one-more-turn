@@ -75,7 +75,7 @@ function tick(now) {
     const o = manAt(cx.mine), head = view.heading, turn = turned === null ? 0 : wrap(head - turned); turned = head; if (F[o + M.seat] >= 0 || F[o + M.flags] & BIT.van) me.yaw += turn
     touch.frame(dt, now); if (now - slowly.t > 400) { slowly.t = now; touch.tip(cx.play ? coach.hint(.4) : '') }
   }
-  view.draw(F, mode === 'menu' ? -1 : cx.mine, me, dt, clock); if (mode === 'menu') scene(clock); land.step(stage.eye.position, clock); stage.draw(); sound.frame(F, cx.mine, stage.eye, dt, mode)
+  view.draw(F, mode === 'menu' ? -1 : cx.mine, me, dt, clock); if (mode === 'menu') scene(clock); land.step(stage.eye, clock, stage.scale); stage.draw(); sound.frame(F, cx.mine, stage.eye, dt, mode)
   slowly.sum += raw; slowly.n++; if (slowly.sum > 2) { slowly.fps = slowly.n / slowly.sum; slowly.sum = slowly.n = 0; if (kept.gloss === 'auto' && mode !== 'menu' && slowly.fps < 44 && stage.scale > .5) { stage.scale *= .85; stage.fit() } if (kept.fps) $('fps').textContent = `${slowly.fps.toFixed(0)} к/с · ${(stage.scale * 100).toFixed(0)}%${mode === 'guest' ? net?.direct(0) ? ' · напряму' : ' · через службу' : ''}` }
 }
 // The camp behind the menu

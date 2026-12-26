@@ -7,11 +7,12 @@ import { createPerson, posePerson, createArms, lookOf } from './folkmodels.js'
 import { createThing, createHook, createRope, createScenery } from './stuff.js'
 import { canvas } from './shapes.js'
 import { createTown } from './town.js'
+import { createPlaces } from './places.js'
 import { createBeast, poseBeast } from './beastmodels.js'
 
 const EYE = .6, LEG = .92, { clamp } = W, wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export function createView(stage, phone) {
-  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene); scene.add(camper.van)
+  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene), places = createPlaces(scene, phone); scene.add(camper.van)
   const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r, grip: new T.Vector3() } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
   // The own arms: before the eye, or on the steering wheel
   let arms = null, look = -1; const own = new T.Group(), sh = [new T.Vector3(), new T.Vector3()], to = new T.Vector3(); scene.add(own)
@@ -67,7 +68,7 @@ export function createView(stage, phone) {
           else if (em === 1) { if (!i) { A.root.visible = false; return } to.set(.34 + Math.sin(t * 11) * .1, .02, -.5) } else if (em === 2 || em === 4) { if (!i) { A.root.visible = false; return } to.set(.14, -.1, -.6 - (em === 4 ? .1 : 0)) } else to.set(s * (.3 + Math.sin(t * 9) * .05), em === 3 ? .08 : -.1 + Math.sin(t * 8) * .1 * s, -.5)
           A.reach(sh[i], to, it >= 0 ? .5 : 0, em === 1 ? .9 : 0) }) }
     }
-    decor.step(t); town.step(eye.position, t); fx.step(F, camper.van, dt, eye)
+    decor.step(t); town.step(eye.position, t); places.step(eye, t, stage.r.domElement.height); fx.step(F, camper.van, dt, eye)
   }
   api.flash = (p, on) => town.flash(p, on)
   // The own hero beside the camper while the menu is open

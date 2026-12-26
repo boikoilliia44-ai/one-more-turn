@@ -43,9 +43,9 @@ export function createFolk({ R, world, van, group, say, things }) {
     // The door frame helps the feet: whoever walks at it goes through the middle
     if (van.open && (m.x || m.y)) { const c = van.local(p), q = van.body.rotation(), side = rot(q, { x: 0, y: 0, z: 1 }), right = rot(q, { x: 1, y: 0, z: 0 }); if (c.x > .5 && c.x < 2.2 && Math.abs(c.z - DOOR.z) < .75 && c.y > -.6 && c.y < 1.6 && Math.abs(wx * right.x + wz * right.z) > 1.2) { const s = clamp((DOOR.z - c.z) * 5, -2, 2); wx += side.x * s; wz += side.z * s } }
     // Too steep to stand on
-    let steep = 0; if (m.ground && !on) { const n = W.normal(p.x, p.z, .5); if (n.y < .62) { steep = 1; wx = wx * .3 + n.x * 4; wz = wz * .3 + n.z * 4 } }
+    let steep = 0; const own = m.ground && !on && p.y - LEG < W.height(p.x, p.z) + .35, icy = own && p.y - LEG < W.ICE + .3 && W.pond(p.x, p.z) < 1; if (own) { const n = W.normal(p.x, p.z, .5); if (n.y < .62) { steep = 1; wx = wx * .3 + n.x * 4; wz = wz * .3 + n.z * 4 } }
     const rx = v.x - under.x, rz = v.z - under.z, dx = wx - rx, dz = wz - rz, gap = Math.hypot(dx, dz), slide = m.speed = Math.hypot(rx, rz); if (m.ground && slide > 6.8 && !steep) { m.hurt((slide - 5) * .05); return m.fall() }
-    const most = (m.ground ? van2 ? m.x || m.y ? 9 : 5.4 : 60 : wet ? 12 : 11) * dt, f = gap > 1e-4 ? Math.min(m.ground ? .34 : 1, most / gap) : 0; let iy = 0
+    const most = (m.ground ? van2 ? m.x || m.y ? 9 : 5.4 : icy ? 4.2 : 60 : wet ? 12 : 11) * dt, f = gap > 1e-4 ? Math.min(m.ground ? .34 : 1, most / gap) : 0; let iy = 0
     if (m.ground) {
       const fell = under.y - v.y; if (!was) { if (fell > 2.5) say('land', m.i, +clamp((fell - 1.6) / 8, 0, 1).toFixed(2)); if (fell > 9) { m.hurt((fell - 8) * .09); if (!m.out) m.fall(); return } }
       iy = clamp(under.y + clamp((LEG - low) * 14, -5, 5) - v.y, (van2 && v.y - under.y < .5 ? -1 : -14) * dt, 100 * dt) + G * dt; if (mover) mover.applyImpulseAtPoint({ x: 0, y: -Math.min(MASS, mover.mass()) * G * dt, z: 0 }, p, true); else if (van2) van.body.applyImpulseAtPoint({ x: 0, y: -MASS * G * dt, z: 0 }, p, true)
