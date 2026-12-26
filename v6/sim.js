@@ -19,6 +19,7 @@ export async function createSim(R, emit = () => {}) {
     world.ground = world.createCollider(R.ColliderDesc.heightfield(W.NZ - 1, W.NX - 1, h, { x: W.NX - 1, y: 1, z: W.NZ - 1 }).setTranslation(W.X0 + (W.NX - 1) / 2, 0, W.Z0 + (W.NZ - 1) / 2).setFriction(.7).setCollisionGroups(group.earth)) }
   for (const t of W.TREES) if (W.far(t.x, t.z) < 60) world.createCollider(R.ColliderDesc.cylinder(2.5, t.r).setTranslation(t.x, t.y + 2.4, t.z).setFriction(.4).setCollisionGroups(group.earth))
   for (const t of W.ROCKS) if (W.far(t.x, t.z) < 60) { const c = R.ColliderDesc.convexHull(W.stone(t)); if (c) world.createCollider(c.setTranslation(t.x, t.y, t.z).setFriction(.7).setCollisionGroups(group.earth)) }
+  for (const t of W.CRAGS) if (W.far(t.x, t.z) < 75) { const c = R.ColliderDesc.convexHull(new Float32Array(W.crag(t, false).v.flat())); if (c) world.createCollider(c.setTranslation(t.x, t.y, t.z).setFriction(.7).setCollisionGroups(group.earth)) }
   for (const t of W.POSTS) world.createCollider(R.ColliderDesc.cylinder(t.h / 2, .12).setTranslation(t.x, t.y + t.h / 2, t.z).setCollisionGroups(group.earth))
   for (const h of W.HOUSES) world.createCollider(R.ColliderDesc.cuboid(h.w / 2, 2.2, h.d / 2).setTranslation(h.x, h.y + 1.6, h.z).setRotation(yawQ(h.yaw)).setCollisionGroups(group.earth))
   for (const b of W.BLOCKS) world.createCollider(R.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation(mul(yawQ(b.yaw), { x: Math.sin(b.pitch / 2), y: 0, z: 0, w: Math.cos(b.pitch / 2) })).setFriction(.8).setCollisionGroups(group.earth))

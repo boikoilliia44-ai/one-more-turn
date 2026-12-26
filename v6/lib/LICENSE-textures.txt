@@ -1,6 +1,6 @@
 Textures in tex/ are made from CC0 (public domain) material, no credit required:
 rock.jpg   Rock058 by ambientCG, https://ambientcg.com/a/Rock058
-cliff.jpg  Rock061 by ambientCG, https://ambientcg.com/a/Rock061
+ice.jpg    Ice001 by ambientCG, https://ambientcg.com/a/Ice001
 trail.jpg  Rocky Trail 02 by Poly Haven, https://polyhaven.com/a/rocky_trail_02
 salon.jpg  Wood049, Carpet012 and Fabric026 by ambientCG, https://ambientcg.com/a/Wood049 /a/Carpet012 /a/Fabric026
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

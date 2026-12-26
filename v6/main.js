@@ -81,7 +81,7 @@ function tick(now) {
 // The camp behind the menu
 let close = 0; const heroAt = { x: 0, y: 0, z: 0 }
 function scene(t) {
-  const e = stage.eye, r = W.at(9), a = Math.atan2(-r.dx, -r.dz) - 2.1 + Math.sin(t * .05) * .2 * (1 - close), sx = Math.sin(a), cz = Math.cos(a), x = F[1] + sx * 9.5, z = F[3] + cz * 9.5; close += ((!$('dress').classList.contains('hide') ? 1 : 0) - close) * .12
+  const e = stage.eye, r = W.at(9), a = Math.atan2(-r.dx, -r.dz) + .34 + Math.sin(t * .05) * .12 * (1 - close), sx = Math.sin(a), cz = Math.cos(a), x = F[1] + sx * 9.5, z = F[3] + cz * 9.5; close += ((!$('dress').classList.contains('hide') ? 1 : 0) - close) * .12
   // The hero stands between the camper and the eye, to the right of the words
   const hx = F[1] + sx * 5.2 + cz * 1.5, hz = F[3] + cz * 5.2 - sx * 1.5; Object.assign(heroAt, { x: hx, y: W.height(hx, hz), z: hz }); const turn = Math.atan2(hx - x, hz - z); view.hero(kept.look, heroAt, turn + .35 + Math.sin(t * .6) * .5 * close, .016, t)
   const y = Math.max(F[2] + .9, W.height(x, z) + 1.1), k = close * close * (3 - 2 * close), nx = hx + sx * 2.5 - cz * .75, nz = hz + cz * 2.5 + sx * .75; e.position.set(x + (nx - x) * k, y + (heroAt.y + 1.15 - y) * k, z + (nz - z) * k); const lx = F[1] - cz * 1.6, lz = F[3] + sx * 1.6; e.lookAt(lx + (hx - cz * .75 - lx) * k, F[2] + .75 + (heroAt.y + .85 - F[2] - .75) * k, lz + (hz + sx * .75 - lz) * k); e.updateMatrixWorld(true)
