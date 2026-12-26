@@ -29,20 +29,36 @@ function specks() {
 export const GRAIN = { value: null }, FOGGY = { value: 0 }
 // Ground and boulders: the colour of the point, grass where the attribute says so, both broken up by the specks
 const LAWN = [C('#8aa545'), C('#587d30')], uniforms = { uGrain: GRAIN, uLawnA: { value: LAWN[0] }, uLawnB: { value: LAWN[1] } }
-export const earth = new T.MeshLambertMaterial({ vertexColors: true })
-earth.onBeforeCompile = s => {
-  Object.assign(s.uniforms, uniforms)
+// Photographed stone and gravel (lib/LICENSE-textures.txt): red and green lean the light, blue is light and dark. The colours stay ours
+const plain = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); plain.needsUpdate = true
+export const SKIN = Object.fromEntries(['rock', 'cliff', 'trail'].map(n => [n, { value: plain }]))
+export const skins = () => Promise.all(Object.keys(SKIN).map(n => new T.TextureLoader().loadAsync('tex/' + n + '.jpg').then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; SKIN[n].value = t }, () => {})))
+// The three sides of a point p, by the weights w of its normal. The lean comes out along the axes of p
+const SIDES = `vec3 sides(sampler2D flat_, sampler2D side_, vec3 p, vec3 w, float a, float b, out vec3 lean) {
+  vec3 t = texture2D(flat_, p.xz * a).rgb, u = texture2D(side_, p.zy * b).rgb, v = texture2D(side_, p.xy * b).rgb; vec2 i = t.rg * 2. - 1., j = u.rg * 2. - 1., k = v.rg * 2. - 1.;
+  lean = vec3(i.x, 0., i.y) * w.y + vec3(0., j.y, j.x) * w.x + vec3(k.x, k.y, 0.) * w.z; return vec3(t.b * w.y + u.b * w.x + v.b * w.z, t.b, w.y); }\n`
+// The ground, and the same with bare boulders on it
+const ground = stone => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'ground' + stone; m.onBeforeCompile = s => {
+  Object.assign(s.uniforms, uniforms, { uFlat: stone ? SKIN.rock : SKIN.trail, uSide: stone ? SKIN.rock : SKIN.cliff })
   s.vertexShader = 'attribute vec2 lawn; varying vec2 vLawn; varying vec3 vAt, vUpN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLawn = lawn; vAt = (modelMatrix * vec4(position, 1.)).xyz; vUpN = normal;')
-  s.fragmentShader = 'uniform sampler2D uGrain; uniform vec3 uLawnA, uLawnB; varying vec2 vLawn; varying vec3 vAt, vUpN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  s.fragmentShader = 'uniform sampler2D uGrain, uFlat, uSide; uniform vec3 uLawnA, uLawnB; varying vec2 vLawn; varying vec3 vAt, vUpN; vec3 gLean;\n' + SIDES + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     { vec3 w = abs(vUpN); w = w * w * w; w /= w.x + w.y + w.z;
       vec4 g = texture2D(uGrain, vAt.xz * .11), side = texture2D(uGrain, vAt.zy * vec2(.07, .16)) * w.x + texture2D(uGrain, vAt.xy * vec2(.07, .16)) * w.z, wide = texture2D(uGrain, vAt.xz * .013);
       vec4 s = g * w.y + side; float near = 1. - smoothstep(20., 70., length(vViewPosition));
-      vec3 rock = diffuseColor.rgb * (.66 + .5 * s.r + .26 * (s.g - .5) + .3 * (texture2D(uGrain, vAt.xz * .9).a * w.y + texture2D(uGrain, vAt.zy * .8).a * w.x + texture2D(uGrain, vAt.xy * .8).a * w.z - .45) * near);
-      float lay = vAt.y * .21 + wide.r * 2.4 + s.r * .5; rock *= mix(1., .86 + .2 * smoothstep(.3, .75, fract(lay)) + .1 * smoothstep(.55, .5, fract(lay * 2.7)), (1. - w.y) * .75);
+      vec3 lean, k = sides(uFlat, uSide, vAt, w, ${stone ? '.36, .36' : '.3, .15'}, lean);
+      vec3 rock = diffuseColor.rgb * (.8 + .3 * s.r + .2 * (s.g - .5)) * (${stone ? '.42 + 1.12 * k.x' : 'mix(.36 + 1.24 * k.x, .56 + .88 * k.x, w.y)'});
+      ${stone ? '' : 'float lay = vAt.y * .21 + wide.r * 2.4 + s.r * .5; rock *= mix(1., .86 + .2 * smoothstep(.3, .75, fract(lay)) + .1 * smoothstep(.55, .5, fract(lay * 2.7)), (1. - w.y) * .75);'}
       vec3 lawn = mix(uLawnA, uLawnB, smoothstep(.3, .7, wide.r * .6 + g.b * .5)) * (.72 + .55 * g.g) * (1. - .16 * near + .32 * near * texture2D(uGrain, vAt.xz * 1.3).a);
-      float edge = smoothstep(.42, .6, vLawn.x + (g.g - .5) * .55 + (g.a - .45) * .3); diffuseColor.rgb = mix(rock, lawn, edge);
-      float snow = smoothstep(.4, .62, vLawn.y * (.55 + .6 * smoothstep(.35, .8, vUpN.y)) + (g.r - .5) * .7 + (g.a - .45) * .25); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95) * (.9 + .16 * g.g), snow); }`)
-}
+      float edge = smoothstep(.42, .6, vLawn.x + (g.g - .5) * .55 + (g.a - .45) * .3 + (k.x - .5) * .3); diffuseColor.rgb = mix(rock, lawn, edge);
+      float snow = smoothstep(.4, .62, vLawn.y * (.55 + .6 * smoothstep(.35, .8, vUpN.y)) + (g.r - .5) * .7 + (g.a - .45) * .25 - (k.x - .5) * .4 * near); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95) * (.9 + .16 * g.g), snow);
+      gLean = lean * mix(${stone ? '1.15' : 'mix(1.3, .75, w.y)'}, .25, max(edge, snow)); }`)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(normalize(vUpN) + gLean, 0.)).xyz);') }; return m }
+export const earth = ground(false), stony = ground(true)
+// The same stone for things that move: the pattern goes with the thing
+export const boulder = (() => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+  s.uniforms.uFlat = SKIN.rock; s.vertexShader = 'varying vec3 vAt, vUpN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vUpN = normal;')
+  s.fragmentShader = 'uniform sampler2D uFlat; uniform mat3 normalMatrix; varying vec3 vAt, vUpN; vec3 gLean;\n' + SIDES + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 w = abs(vUpN); w = w * w * w; w /= w.x + w.y + w.z; vec3 k = sides(uFlat, uFlat, vAt + 3.3, w, .62, .62, gLean); diffuseColor.rgb *= .42 + 1.12 * k.x; }')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normalMatrix * (normalize(vUpN) + gLean * 1.1));') }; return m })()
 const TONE = { rock: C('#93897b'), light: C('#bdb29e'), deep: C('#5f5850'), moss: C('#6f7f43'), road: C('#d3a878'), rut: C('#a9825c'), mud: C('#41372a'), shingle: C('#c2b79f'), bed: C('#8a8668'), peat: C('#4d4a2c') }, c = new T.Color(), cover = [0, 0]
 // The colour of the ground at a grid point, how much grass grows there and how much snow lies on it
 function tone(x, z, h, ny, shade) {
@@ -75,16 +91,16 @@ export function createLand(scene, phone) {
 }
 
 function boulders(land) {
-  const ball2 = W.sphere(2), ball1 = W.sphere(1), cells = new Map(); for (const r of W.ROCKS) { const k = Math.floor(r.x / 40) + ',' + Math.floor(r.z / 40); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r) }
+  const balls = [1, 2, 3].map(W.sphere), cells = new Map(); for (const r of W.ROCKS) { const k = Math.floor(r.x / 40) + ',' + Math.floor(r.z / 40); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r) }
   for (const list of cells.values()) {
     const pos = [], nor = [], col = [], lawn = [], idx = []
     for (const r of list) {
-      const { v, f } = r.r > .7 ? ball2 : ball1, o = pos.length / 3, cs = Math.cos(r.a), sn = Math.sin(r.a), P = v.map(p => { const q = W.dent(p, r.kind), x = q[0] * r.sx * r.r, y = q[1] * r.sy * r.r, z = q[2] * r.sz * r.r; return [x * cs + z * sn, y, -x * sn + z * cs] }), N = P.map(() => [0, 0, 0])
+      const { v, f } = balls[r.r < .7 ? 0 : W.far(r.x, r.z) < 17 ? 2 : 1], o = pos.length / 3, cs = Math.cos(r.a), sn = Math.sin(r.a), P = v.map(p => { const q = W.dent(p, r.kind), x = q[0] * r.sx * r.r, y = q[1] * r.sy * r.r, z = q[2] * r.sz * r.r; return [x * cs + z * sn, y, -x * sn + z * cs] }), N = P.map(() => [0, 0, 0])
       for (const [a, b, d] of f) { const [A, B, D] = [P[a], P[b], P[d]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [D[0] - A[0], D[1] - A[1], D[2] - A[2]], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const i of [a, b, d]) for (let k = 0; k < 3; k++) N[i][k] += n[k]; idx.push(o + a, o + b, o + d) }
       const own = W.noise(r.x * 3.1, r.z * 2.7), wet = r.y < W.WATER + .5 ? .72 : 1
       P.forEach((p, i) => { const n = N[i], l = Math.hypot(...n) || 1, ny = n[1] / l, y = r.y + p[1], g = W.height(r.x + p[0], r.z + p[2]); pos.push(r.x + p[0], y, r.z + p[2]); nor.push(n[0] / l, ny, n[2] / l); c.copy(TONE.rock).lerp(TONE.light, smooth(.1, .9, ny) * .55 + own * .2).lerp(TONE.deep, smooth(.1, -.5, ny) * .5 + (1 - own) * .15); c.multiplyScalar((.55 + .47 * smooth(-.05, r.r * .7, y - g)) * wet); c.lerp(TONE.moss, smooth(.3, .8, ny) * smooth(.35, .7, own) * .45); col.push(c.r, c.g, c.b); lawn.push(0, W.snowy(r.x, r.z, r.y + 1.5) * smooth(.15, .6, ny)) })
     }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('lawn', new T.Float32BufferAttribute(lawn, 2)); g.setIndex(idx); const m = new T.Mesh(g, earth); m.castShadow = m.receiveShadow = true; land.add(m)
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('lawn', new T.Float32BufferAttribute(lawn, 2)); g.setIndex(idx); const m = new T.Mesh(g, stony); m.castShadow = m.receiveShadow = true; land.add(m)
   }
 }
 

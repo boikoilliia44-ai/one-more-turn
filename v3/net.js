@@ -2,7 +2,7 @@
 // Devices meet at a small service, then try to talk directly (WebRTC). Until that works, or if it never does, messages go through the service.
 import { HEAD, MAN, THING, PEOPLE, N, NB, BEAST, beastAt } from './kinds.js'
 
-export const RELAY = globalThis.RELAY_URL || 'wss://para-link.green-horizon.workers.dev', VERSION = 2, GAME = 'turn'
+export const RELAY = globalThis.RELAY_URL || 'wss://para-link.green-horizon.workers.dev', VERSION = 3, GAME = 'turn'
 export const FRAMES = 1, EVENTS = 2, INPUT = 3, ACT = 4, SIGNAL = 5, HELLO = 6, WELCOME = 7, SORRY = 8
 const enc = new TextEncoder(), dec = new TextDecoder()
 export const newCode = () => { let s = ''; while (s.length < 6) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 250) s += v % 10 } return s }
@@ -77,7 +77,7 @@ export function packer() {
     for (let i = 0; i < N; i++) {
       const o = TOP + i * THING; if (F[o]) v.setUint8(state + (i >> 3), v.getUint8(state + (i >> 3)) | 1 << (i & 7)); if (!F[o]) continue
       let d = 0; for (let k = 0; k < 8; k++) d = Math.max(d, Math.abs(F[o + k] - sent[i * 8 + k])); if (d < .002 && i % 10 !== round) continue; for (let k = 0; k < 8; k++) sent[i * 8 + k] = F[o + k]
-      v.setUint8(mask + (i >> 3), v.getUint8(mask + (i >> 3)) | 1 << (i & 7)); for (let k = 1; k < 4; k++, p += 4) v.setFloat32(p, F[o + k], true); for (let k = 4; k < 8; k++, p += 2) v.setInt16(p, F[o + k] * UNIT * (F[o] === 2 ? .5 : 1), true)
+      v.setUint8(mask + (i >> 3), v.getUint8(mask + (i >> 3)) | 1 << (i & 7)); for (let k = 1; k < 4; k++, p += 4) v.setFloat32(p, F[o + k], true); for (let k = 4; k < 8; k++, p += 2) v.setInt16(p, F[o + k] * UNIT * (F[o] === 2 ? .5 : F[o] === 3 ? .75 : 1), true)
     }
     for (let i = 0; i < NB; i++) { const o = beastAt(i); v.setUint8(p++, F[o]); if (F[o]) for (let k = 1; k < BEAST; k++, p += 4) v.setFloat32(p, F[o + k], true) }
     return new Uint8Array(v.buffer, 0, p)
@@ -88,7 +88,7 @@ export function unpack(b, G) {
   const who = v.getUint8(p++); for (let i = 0; i < PEOPLE; i++) if (who >> i & 1) for (let k = 0; k < MAN; k++, p += 4) G[HEAD + i * MAN + k] = v.getFloat32(p, true); else G[HEAD + i * MAN] = 0
   const mask = p, state = p + MASK; p += MASK * 2
   for (let i = 0; i < N; i++) { const o = TOP + i * THING, bit = 1 << (i & 7); if (!(v.getUint8(state + (i >> 3)) & bit)) G[o] = 0; else if (!G[o]) G[o] = 1; if (!(v.getUint8(mask + (i >> 3)) & bit)) continue
-    for (let k = 1; k < 4; k++, p += 4) G[o + k] = v.getFloat32(p, true); let l = 0; for (let k = 4; k < 8; k++, p += 2) { const q = v.getInt16(p, true) / UNIT; G[o + k] = q; l += q * q } l = Math.sqrt(l) || 1; G[o] = l < .75 ? 2 : 1; for (let k = 4; k < 8; k++) G[o + k] /= l }
+    for (let k = 1; k < 4; k++, p += 4) G[o + k] = v.getFloat32(p, true); let l = 0; for (let k = 4; k < 8; k++, p += 2) { const q = v.getInt16(p, true) / UNIT; G[o + k] = q; l += q * q } l = Math.sqrt(l) || 1; G[o] = l < .62 ? 2 : l < .87 ? 3 : 1; for (let k = 4; k < 8; k++) G[o + k] /= l }
   for (let i = 0; i < NB; i++) { const o = beastAt(i); G[o] = v.getUint8(p++); if (G[o]) for (let k = 1; k < BEAST; k++, p += 4) G[o + k] = v.getFloat32(p, true) }
   return G
 }

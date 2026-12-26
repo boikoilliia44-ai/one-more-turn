@@ -12,19 +12,19 @@ import { createBeast, poseBeast } from './beastmodels.js'
 const EYE = .6, LEG = .92, { clamp } = W, wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export function createView(stage, phone) {
   const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene); scene.add(camper.van)
-  const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
+  const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r, grip: new T.Vector3() } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
   // The own arms: before the eye, or on the steering wheel
   let arms = null, look = -1; const own = new T.Group(), sh = [new T.Vector3(), new T.Vector3()], to = new T.Vector3(); scene.add(own)
   // The rear wall that has come off: the same pieces, laid round their middle
   function rear() { const g = new T.Group(), m = camper.back.clone(); m.position.set(0, -1, -3.03); g.add(m); return g }
-  const vq = new T.Quaternion(), vp = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = new T.Vector3(), b = new T.Vector3(), up = new T.Vector3(0, 1, 0), lean = new T.Quaternion(), flat = new T.Quaternion(); let puff = 0, tipsy = 0, bobY = null, roll = 0, shake = 0, lastSpeed = 0, out = 0
+  const vq = new T.Quaternion(), vp = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = new T.Vector3(), b = new T.Vector3(), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0), lean = new T.Quaternion(), flat = new T.Quaternion(); let puff = 0, tipsy = 0, bobY = null, roll = 0, shake = 0, lastSpeed = 0, out = 0
   const v = { drop: [0, 0, 0, 0], spin: [0, 0, 0, 0], tyre: [1, 1, 1, 1], lean: 0 }, api = { camper, own: () => arms, heading: 0, shake: k => { shake = Math.min(1, shake + k) }, fx, folk, zoo }
 
   api.draw = (F, mine, me, dt, t) => {
     vp.set(F[1], F[2], F[3]); vq.set(F[4], F[5], F[6], F[7]).normalize(); camper.van.position.copy(vp); camper.van.quaternion.copy(vq); a.set(0, 0, -1).applyQuaternion(vq); api.heading = Math.atan2(-a.x, -a.z); const fl = F[V.flags]
-    for (let i = 0; i < 4; i++) { v.drop[i] = F[V.drop + i]; v.spin[i] = F[V.spin + i]; v.tyre[i] = F[V.wheel + i] } Object.assign(v, { broke: F[V.broke], steer: F[V.steer], speed: F[V.speed], fuel: F[V.fuel], engine: F[V.engine], on: fl & FLAG.on, brake: fl & FLAG.brake, lights: fl & FLAG.lights, braking: fl & FLAG.braking, back: fl & FLAG.back, door: fl & FLAG.door, lean: clamp((F[V.speed] - lastSpeed) / Math.max(dt, .001), -6, 6) * .12 + F[V.steer] * F[V.speed] * .1 }); lastSpeed = F[V.speed]
+    for (let i = 0; i < 4; i++) { v.drop[i] = F[V.drop + i]; v.spin[i] = F[V.spin + i]; v.tyre[i] = F[V.wheel + i] } Object.assign(v, { broke: F[V.broke], steer: F[V.steer], speed: F[V.speed], fuel: F[V.fuel], engine: F[V.engine], on: fl & FLAG.on, brake: fl & FLAG.brake, lights: fl & FLAG.lights, braking: fl & FLAG.braking, back: fl & FLAG.back, door: fl & FLAG.door, leaf: F[V.leaf], lid: F[V.lid], small: F[V.small], grime: F[V.grime], rpm: F[V.rpm], heat: F[V.heat], lean: clamp((F[V.speed] - lastSpeed) / Math.max(dt, .001), -6, 6) * .12 + F[V.steer] * F[V.speed] * .1 }); lastSpeed = F[V.speed]
     camper.pose(v, dt); camper.van.updateMatrixWorld(true)
-    const o = manAt(mine), seat = F[o + M.seat], flags = F[o + M.flags], lost = flags & (BIT.down | BIT.out)
+    const o = manAt(Math.max(0, mine)), seat = mine < 0 ? -1 : F[o + M.seat], flags = F[o + M.flags], lost = flags & (BIT.down | BIT.out)
     // ---- The camera
     if (seat >= 0) {
       const s = SEATS[seat]; a.set(s.x, 1.31, s.z - (s.z < -1 ? .06 : 0)).applyMatrix4(camper.van.matrixWorld); eye.position.copy(a); eye.quaternion.copy(vq).multiply(q.setFromEuler(e.set(me.pitch, wrap(me.yaw - api.heading), 0))); bobY = null
@@ -38,7 +38,7 @@ export function createView(stage, phone) {
 
     // ---- Things and hooks
     for (let i = 0; i < N; i++) { const p = thingAt(i), m = things[i]; m.visible = F[p] > 0; if (m.visible) { m.position.set(F[p + 1], F[p + 2], F[p + 3]); m.quaternion.set(F[p + 4], F[p + 5], F[p + 6], F[p + 7]); m.visible = m.position.distanceToSquared(eye.position) < 90 * 90 } }
-    hooks.forEach(({ h, r }, i) => { const p = V.winch + i * WINCH, s = F[p]; a.set(HOOKS[i].x, HOOKS[i].y, HOOKS[i].z).applyMatrix4(camper.van.matrixWorld); h.position.set(F[p + 1], F[p + 2], F[p + 3]); r.m.visible = s !== STOWED; if (s === STOWED) { h.position.copy(a); h.quaternion.copy(vq); h.position.y -= .06 } else { b.subVectors(a, h.position).normalize(); h.quaternion.setFromUnitVectors(up, b); r.set(a, b.copy(h.position).addScaledVector(b, .12), F[p + 4], F[p + 5], t) } })
+    hooks.forEach(({ h, r, grip }, i) => { const p = V.winch + i * WINCH, s = F[p]; a.set(HOOKS[i].x, HOOKS[i].y, HOOKS[i].z).applyMatrix4(camper.van.matrixWorld); h.position.set(F[p + 1], F[p + 2], F[p + 3]); r.m.visible = s !== STOWED; if (s === STOWED) { h.position.copy(a); h.quaternion.copy(vq); h.position.y -= .06 } else { b.subVectors(a, h.position).normalize(); h.quaternion.setFromUnitVectors(up, b); r.set(a, tip.copy(h.position).addScaledVector(b, .115), F[p + 4], F[p + 5], t); grip.copy(h.position).addScaledVector(b, .07) } })
 
     // ---- People
     for (let i = 0; i < PEOPLE; i++) {
@@ -57,13 +57,13 @@ export function createView(stage, phone) {
 
     // ---- The own hands
     if (look !== F[o + M.look]) { look = F[o + M.look]; if (arms) own.clear(); arms = createArms(lookOf(look)); for (const A of arms) own.add(A.root) }
-    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0)
+    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = mine >= 0 && !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0)
     if (own.visible) {
-      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * .215, Math.sin(f) * .215, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
+      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * .235, Math.sin(f) * .235, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
       else {
         own.position.copy(eye.position); own.quaternion.copy(eye.quaternion); own.updateMatrixWorld(true); arms.forEach((A, i) => { const s = i ? 1 : -1; sh[i].set(s * .27, -.42, .12); A.root.visible = true
           if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; to.set(F[u + 1], F[u + 2], F[u + 3]); own.worldToLocal(to); if (k.along) to.z = Math.max(to.z, -.62); to.x += s * Math.min(.38, k.size[0] + .045); to.y -= .02; to.z += .04; if (to.length() > 1.25) to.setLength(1.25) }
-          else if (hk >= 0) { if (!i) { A.root.visible = false; return } to.set(F[V.winch + hk * WINCH + 1], F[V.winch + hk * WINCH + 2], F[V.winch + hk * WINCH + 3]); own.worldToLocal(to); to.y += .1; to.z += .03 }
+          else if (hk >= 0) { if (!i) { A.root.visible = false; return } to.copy(hooks[hk].grip); own.worldToLocal(to); to.y += .03; to.z += .03 }
           else if (em === 1) { if (!i) { A.root.visible = false; return } to.set(.34 + Math.sin(t * 11) * .1, .02, -.5) } else if (em === 2 || em === 4) { if (!i) { A.root.visible = false; return } to.set(.14, -.1, -.6 - (em === 4 ? .1 : 0)) } else to.set(s * (.3 + Math.sin(t * 9) * .05), em === 3 ? .08 : -.1 + Math.sin(t * 8) * .1 * s, -.5)
           A.reach(sh[i], to, it >= 0 ? .5 : 0, em === 1 ? .9 : 0) }) }
     }

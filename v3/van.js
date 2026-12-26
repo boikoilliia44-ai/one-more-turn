@@ -1,7 +1,7 @@
 // The camper: a heavy box on four soft springs. It climbs what its rear wheels can hold, tips over, wades and wears out.
 import * as W from './world.js'
 import { add, sub, scale, dot, cross, unit, len, rot, back, UP, ONE } from './vec.js'
-import { WHEELS, RADIUS, SPRING, BOXES, DOOR, HOOKS } from './kinds.js'
+import { WHEELS, RADIUS, SPRING, BOXES, DOOR, HATCH, HOOKS } from './kinds.js'
 
 const { clamp, mix } = W, G = 9.81, MASS = 2400, LOAD = MASS / 4, STIFF = 27000, KT = 52000, CT = 2 * .7 * Math.sqrt(KT * LOAD)
 // The gearbox: how fast the camper goes in each gear at full revs, and how hard the engine pushes in it. 0 is neutral, -1 reverse
@@ -13,22 +13,35 @@ export function createVan({ R, world, group, say }) {
   const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setLinearDamping(.02).setAngularDamping(.25).setCanSleep(false))                                 // no continuous collision: it holds the camper back a moment, and everything inside flies out through the walls
   body.setAdditionalMassProperties(MASS, { x: 0, y: .34, z: .05 }, { x: 7700, y: 8100, z: 2100 }, ONE, true)
   const put = b => world.createCollider(R.ColliderDesc.cuboid(b[0], b[1], b[2]).setTranslation(b[3], b[4], b[5]).setDensity(0).setFriction(.35).setCollisionGroups(group.van), body)
-  const boxes = BOXES.map(put), door = put([.04, .95, .4, 1.1, .95, DOOR.z]), ball = new R.Ball(RADIUS), at = (p, k) => add(body.translation(), rot(body.rotation(), p), k)
+  const boxes = BOXES.map(put), door = put([.04, .95, .4, 1.1, .95, DOOR.z]), lid = put([HATCH.half, .05, HATCH.half, HATCH.x, 2.03, HATCH.z]), ramp = step(), ball = new R.Ball(RADIUS), at = (p, k) => add(body.translation(), rot(body.rotation(), p), k)
+  // A slope that only feet can feel: from the ground over the step into the open door
+  function step() { const a = Math.atan2(1.02, 1.3), c = world.createCollider(R.ColliderDesc.cuboid(.86, .03, .42).setTranslation(1.06 + Math.cos(a) * .86 - Math.sin(a) * .03, -Math.sin(a) * .86 - Math.cos(a) * .03, DOOR.z).setRotation({ x: 0, y: 0, z: Math.sin(-a / 2), w: Math.cos(a / 2) }).setDensity(0).setCollisionGroups(group.ramp), body); c.setEnabled(false); return c }
   const wheels = WHEELS.map(([x, z], i) => ({ i, x, z, y: SPRING.top - .3, comp: 0, sx: 0, sz: 0, spin: 0, turn: 0, slip: 0, ground: 1, on: false, front: i < 2 }))
-  const v = { body, wheels, door, open: false, steer: 0, gas: 0, brake: 0, hand: true, on: false, lights: false, horn: false, rpm: 0, turns: 0, gear: 0, clutch: 0, heat: 0, broke: 0, push: 0, bite: 0, speed: 0, hp: 1, engine: 1, tyres: [1, 1, 1, 1], fuel: 1, wet: 0, idle: 0, back: false, after: null, at, boxes, lost: [false, false], dark: false }
+  const v = { body, wheels, door, open: false, leaf: 0, leafV: 0, latch: true, pushT: 0, wantLeaf: 0, hatch: false, lid: 0, wipe: false, lamp: false, stove: false, grime: 0, lug: 0, haul: 0, tug: W.vec0,  steer: 0, gas: 0, brake: 0, hand: true, on: false, lights: false, horn: false, rpm: 0, turns: 0, gear: 0, clutch: 0, heat: 0, broke: 0, push: 0, bite: 0, speed: 0, hp: 1, engine: 1, tyres: [1, 1, 1, 1], fuel: 1, wet: 0, idle: 0, back: false, after: null, at, boxes, lost: [false, false], dark: false }
 
-  v.place = (p, q) => { body.setTranslation(p, true); body.setRotation(q, true); body.setLinvel(W.vec0, true); body.setAngvel(W.vec0, true); v.steer = 0; v.after = null; v.wet = 0; for (const w of wheels) { w.sx = w.sz = w.spin = 0 } }
+  v.place = (p, q) => { body.setTranslation(p, true); body.setRotation(q, true); body.setLinvel(W.vec0, true); body.setAngvel(W.vec0, true); v.steer = 0; v.after = v.was = null; v.tug = W.vec0; v.grime = 0; v.wet = 0; for (const w of wheels) { w.sx = w.sz = w.spin = 0 } }
   // Parts that come off: 0 the door, 1 the rear wall. shed: off it flies, restore: screwed on again
   const parts = [door, boxes[9]]
-  v.shed = i => { if (v.lost[i]) return; v.lost[i] = true; parts[i].setEnabled(false); if (!i) v.open = true; say('shed', i); v.onShed?.(i) }
-  v.restore = i => { v.lost[i] = false; parts[i].setEnabled(true); if (!i) v.open = false }
-  v.setDoor = open => { if (v.open === open || v.lost[0]) return; v.open = open; door.setEnabled(!open); say('door', open ? 1 : 0) }
+  v.shed = i => { if (v.lost[i]) return; v.lost[i] = true; parts[i].setEnabled(false); if (!i) { v.open = true; ramp.setEnabled(true) } say('shed', i); v.onShed?.(i) }
+  v.restore = i => { v.lost[i] = false; parts[i].setEnabled(true); if (!i) { v.leaf = v.leafV = 0; v.latch = true; v.open = false; ramp.setEnabled(false) } }
+  // The door hangs on real hinges: a hand pushes it, then it swings by itself, bangs on a hard brake and catches in the lock when it falls shut
+  const WIDE = 1.9
+  v.setDoor = open => { if (v.lost[0] || open === (v.leaf > .4) && !v.pushT) return; if (open && v.latch) { v.latch = false; say('door', 1) } v.wantLeaf = open ? WIDE : 0; v.pushT = 1.1 }
+  v.slam = () => { v.leaf = v.leafV = v.pushT = 0; v.latch = true; if (!v.lost[0]) { v.open = false; door.setEnabled(true); ramp.setEnabled(false) } }
+  function hinge(dt, q, blocked) {
+    if (v.lost[0] || v.latch) return; const g = back(q, sub({ x: 0, y: -G, z: 0 }, v.tug)), pull = 1.9 * (g.x * Math.cos(v.leaf) - g.z * Math.sin(v.leaf))
+    if (v.pushT > 0) { v.pushT -= dt; v.leafV += (clamp((v.wantLeaf - v.leaf) * 7, -4.2, 4.2) - v.leafV) * Math.min(1, dt * 14) }
+    else { const rest = v.leaf > WIDE - .15 ? 5 : 1.6; if (Math.abs(v.leafV) < .15 && Math.abs(pull) < rest) v.leafV = 0; else v.leafV += (pull - Math.sign(v.leafV || pull) * .9 - v.leafV * .7) * dt }
+    v.leaf += v.leafV * dt; if (v.leaf > WIDE) { if (v.leafV > 2.5) say('bang', 1); v.leaf = WIDE; v.leafV *= -.25 } if (blocked && v.leaf < .75 && v.leafV < 0) { v.leaf = .75; v.leafV *= -.3; v.pushT = 0 }
+    if (v.leaf < 0) { v.leaf = 0; v.leafV = 0; v.pushT = 0; v.latch = true; say('door', 0) } const open = v.leaf > .55; if (open !== v.open) { v.open = open; door.setEnabled(!open); ramp.setEnabled(open) }
+  }
+  v.setHatch = open => { if (v.hatch === open) return; v.hatch = open; lid.setEnabled(!open); say('hatch', open ? 1 : 0) }
   // How fast the point p of the world moves with the van
   v.drift = p => { const a = body.angvel(), r = sub(p, body.worldCom()); return add(body.linvel(), cross(a, r)) }
-  v.inside = p => { const m = back(body.rotation(), sub(p, body.translation())); return Math.abs(m.x) < 1.1 && Math.abs(m.z) < 2.98 && m.y > -.1 && m.y < 2.05 }
+  v.inside = p => { const m = back(body.rotation(), sub(p, body.translation())); return Math.abs(m.x) < 1.1 && Math.abs(m.z) < 2.98 && m.y > -.1 && m.y < 2.05 }; v.local = p => back(body.rotation(), sub(p, body.translation()))
 
   // ---- The key and the gear lever
-  v.ignite = () => { if (v.auto) v.gear = 0; if (v.gear && v.clutch < .5) { say('kick'); const f = rot(body.rotation(), { x: 0, y: 0, z: -1 }); body.applyImpulse(scale(f, v.gear < 0 ? -1500 : 1500), true); return } v.on = true; v.turns = 1300; say('start') }
+  v.ignite = () => { if (v.auto) v.gear = 0; v.on = true; v.lug = 0; v.turns = 1300; say('start') }
   v.shift = n => { n = clamp(Math.round(+n || 0), -1, 5); if (n === v.gear) return; if (n && v.clutch < .45 && !v.auto) return say('grind'); v.gear = n; v.held = 0; say('gear', n) }
   // Engine, clutch, wheels. Gives the force on both rear wheels together
   function motor(dt, gas, speed, alive) {
@@ -36,23 +49,29 @@ export function createVan({ R, world, group, say }) {
       v.held = (v.held || 0) + dt; const want = gas < 0 ? -1 : gas > 0 && v.gear < 1 ? 1 : v.gear > 0 && v.held > .8 ? v.turns > 3500 && v.gear < 5 && gas > .2 ? v.gear + 1 : v.turns < 1500 && v.gear > 1 ? v.gear - 1 : v.gear : v.gear; if (want !== v.gear) { v.gear = want; v.held = 0 } gas = Math.abs(gas)
       const [t] = GEARS[v.gear], w = Math.abs(speed) / t * FULL; v.clutch = v.held < .25 && v.gear > 1 ? 1 : !gas && w < 900 ? 1 : w < 1300 ? .45 - .3 * gas : 0
     }
-    const [t, force] = GEARS[v.gear], drive = speed * (v.gear < 0 ? -1 : 1) / t * FULL, hold = v.gear ? (1 - v.clutch) ** 1.5 : 0
+    const [t, force] = GEARS[v.gear], drive = speed * (v.gear < 0 ? -1 : 1) / t * FULL
+    // The driver's own foot is a good one: it lets the clutch slip in the low gears and presses it when the camper rolls out. Only pulling away in a high gear is too much
+    if (!v.auto && alive && v.gear) { const low = v.gear < 3, need = gas < .05 ? drive < 950 ? 1 : 0 : low && drive < 1300 ? clamp(.5 - .32 * gas, 0, 1) : 0; v.clutch = Math.max(v.clutch, need) } const hold = v.gear ? (1 - v.clutch) ** 1.5 : 0
     if (!alive) { v.turns = Math.max(0, v.turns - 3000 * dt); return v.gear ? clamp(-drive / 300, -1, 1) * hold * force * .32 * Math.sign(v.gear) : 0 }
     const slip = clamp((v.turns - drive) / 380, -1, 1) * hold * 1.35, own = Math.max(0, gas) * curve(v.turns) * (.5 + .5 * smoothstep(v.engine)) + clamp((IDLE + 60 - v.turns) / 260, 0, 1) * .34 - .13 - clamp(v.turns / FULL, 0, 1.2) * .24 * (1 - gas)
-    v.turns = clamp(v.turns + (own - slip) * 5200 * dt, 0, 5600); if (v.auto) v.turns = Math.max(v.turns, 650); if (v.turns < 330) { v.on = false; say('stall') }
+    v.turns = clamp(v.turns + (own - slip) * 5200 * dt, 0, 5600); if (v.auto || v.gear < 3) { v.turns = Math.max(v.turns, 650); v.lug = 0 } else if (v.turns < 900 && hold > .3) { if (!v.lug) say('lug'); v.lug += dt; v.turns = Math.max(v.turns, 430); if (v.lug > 2.6) { v.on = false; v.lug = 0; say('stall') } } else v.lug = Math.max(0, v.lug - dt * 2)
     return slip * force * Math.sign(v.gear)
   }
 
   // steer −1..1 to the right, gas: above 0 the gas pedal, below 0 the brake (with the automatic: also backwards), clutch 0..1
+  v.time = 0
   v.step = (dt, want) => {
+    v.time += dt
     const q = body.rotation(), p = body.translation(), up = rot(q, UP), ahead = rot(q, { x: 0, y: 0, z: -1 }), vel = body.linvel(), speed = v.speed = dot(vel, ahead), fast = Math.abs(speed)
     const aim = clamp(want.steer, -1, 1) * mix(.58, .2, clamp(fast / 9, 0, 1)); v.steer += clamp(aim - v.steer, -1.7 * dt, 1.7 * dt)
     let gas = clamp(want.gas, -1, 1); v.brake = 0; if (want.driver) v.auto = !!want.auto; else if (v.auto) v.gear = 0; if (want.driver && !v.auto) v.clutch = want.clutch || 0; else if (!want.driver) v.clutch = 0
     if (v.auto) { if (gas < 0 && speed > .5) { v.brake = -gas; gas = 0 } else if (gas > 0 && speed < -.5) { v.brake = gas; gas = 0 } } else if (gas < 0) { v.brake = -gas; gas = 0 }
     if (want.driver && !gas && fast < .5) v.brake = Math.max(v.brake, .7)                          // the foot rests on the brake
+    // Whoever steps on the gas wants to go: the handbrake lets go by itself
+    v.haul = want.driver && v.hand && v.on && v.gear && gas > .3 || want.driver && v.hand && v.on && v.auto && Math.abs(gas) > .3 ? v.haul + dt : 0; if (v.haul > .45) { v.hand = false; say('lever', 1) }
     const alive = v.on && v.engine > .02 && v.fuel > 0; if (v.on && !alive) { v.on = false; say('stall') } if (!alive) gas = 0
     // Brakes that work too long get hot and then hold nothing; they cool down by themselves
-    if (v.heat > .72) v.brake *= mix(1, .07, clamp((v.heat - .72) / .26, 0, 1)); const was = v.heat; v.heat = clamp(v.heat + v.brake * fast * dt * .034 - v.heat * dt / 38, 0, 1.05); if (was < .9 && v.heat >= .9) say('fade')
+    if (v.heat > .72) v.brake *= mix(1, .07, clamp((v.heat - .72) / .26, 0, 1)); const was = v.heat; v.heat = clamp(v.heat + v.brake * fast * dt * .02 - v.heat * dt / 30, 0, 1.05); if (was < .9 && v.heat >= .9) say('fade')
     v.gas = Math.abs(gas); v.back = v.gear < 0; const pull = motor(dt, gas, speed, alive)
     if (alive) v.fuel = Math.max(0, v.fuel - dt * (.00016 + Math.abs(gas) * .0005))
 
@@ -65,7 +84,7 @@ export function createVan({ R, world, group, say }) {
       const mid = add(top, up, -fall), on = hit.collider.parent(), mover = on && on.isDynamic() ? on : null
       let n = unit(sub(mid, hit.witness1)); if (!(dot(n, up) > .25)) n = up
       const c = sub(mid, scale(n, RADIUS)), arm = add(c, up, .22), rate = clamp((comp - w.comp) / dt, -4, 4); w.comp = comp; floor++
-      let N = STIFF * comp + (rate > 0 ? 2500 : 3300) * rate; if (comp > .5) { N += (comp - .5) * 190000; if (rate > 1.5) { v.tyres[w.i] = Math.max(0, v.tyres[w.i] - (rate - 1.5) * .012); say('bump', w.i, +clamp(rate / 2.4, .2, 1).toFixed(2)) } } N = clamp(N, 0, 34000)
+      let N = STIFF * comp + (rate > 0 ? 2500 : 3300) * rate; if (comp > .5) { N += (comp - .5) * 190000; if (rate > 1.5) { if (rate > 2.4) v.tyres[w.i] = Math.max(0, v.tyres[w.i] - (rate - 2.4) * .008); say('bump', w.i, +clamp(rate / 2.4, .2, 1).toFixed(2)) } } N = clamp(N, 0, 34000)
       const kind = mover || hit.collider !== world.ground && c.y > W.height(c.x, c.z) + .25 ? W.GROUND.dirt : W.ground(c.x, c.z), flat = v.tyres[w.i] <= 0, grip = W.GRIP[kind] * (flat ? .7 : 1); w.ground = kind
       const head = rot(q, { x: Math.sin(steer), y: 0, z: -Math.cos(steer) }), f = unit(sub(head, scale(n, dot(head, n)))), side = cross(f, n)
       const vp = sub(v.drift(c), mover ? mover.velocityAtPoint(c) : W.vec0), vl = dot(vp, f), vs = dot(vp, side), most = grip * N
@@ -85,15 +104,22 @@ export function createVan({ R, world, group, say }) {
     }
     v.floor = floor
     // The engine drinks water when the river is higher than the bumper
-    const nose = at({ x: 0, y: .2, z: -2.9 }); if (W.WATER > nose.y) { v.wet += dt; if (v.on && v.wet > 4) { v.on = false; v.engine = Math.max(.05, v.engine - .12); say('drown') } } else v.wet = Math.max(0, v.wet - dt)
+    const nose = at({ x: 0, y: .2, z: -2.9 }); if (W.WATER > nose.y) { v.wet += dt; if (v.on && v.wet > 4) { v.on = false; v.engine = Math.max(.05, v.engine - .06); say('drown') } } else v.wet = Math.max(0, v.wet - dt)
     v.deep = wetness
     v.rpm = alive ? clamp(v.turns / FULL + Math.max(wheels[2].slip, wheels[3].slip) * .25, 0, 1.15) : 0
 
+    // The windscreen: mud and splashes stick to it, the wipers push them aside
+    let mud = 0; for (const w of wheels) if (w.on && w.ground === 3) mud += fast * .035; v.grime = clamp(v.grime + (mud + fast * .0011 + (wetness > .3 && fast > 1 ? .12 : 0)) * dt - (v.wipe ? v.grime * 2.2 + .02 : 0) * dt, 0, 1)
+    if (v.after) { const k = Math.min(1, dt * 9), n = sub(vel, v.was || vel); v.tug = add(scale(v.tug, 1 - k), n, k / dt) } v.was = { x: vel.x, y: vel.y, z: vel.z }; hinge(dt, q, want.blocked); v.lid += clamp((v.hatch ? 1 : 0) - v.lid, -2.6 * dt, 2.6 * dt)
     v.after = body.linvel()
   }
   // Called after the physics: if the speed has changed more than springs can do, that was a blow
-  v.settle = () => { const now = body.linvel(); if (v.after) { const jolt = len(sub(now, v.after)); if (jolt > 1) v.hurt((jolt - .85) * .055, jolt) } }
-  v.hurt = (k, jolt) => { v.hp = Math.max(0, v.hp - k); if (jolt > 2 || v.hp < .25) v.engine = Math.max(0, v.engine - k * .5); say('crash', +clamp(jolt / 5, .1, 1).toFixed(2)); if (jolt > 1.35) { if (v.hp < .66) v.shed(0); if (v.hp < .36) v.shed(1) } if (jolt > 2.4 && !v.dark && Math.random() < .35) { v.dark = true; say('dark') } }
+  v.settle = () => { const now = body.linvel(); if (v.after) { const jolt = len(sub(now, v.after)); if (jolt > 1.9) v.hurt((jolt - 1.6) * .026, jolt) } }
+  // Wear is slow, and parts come off one at a time, after a really hard blow
+  v.hurt = (k, jolt) => {
+    v.hp = Math.max(0, v.hp - k); if (jolt > 3.4 || v.hp < .15) v.engine = Math.max(0, v.engine - k * .45); say('crash', +clamp(jolt / 5, .1, 1).toFixed(2)); v.calm = v.calm || 0
+    if (jolt > 2.7 && v.time > v.calm) { if (v.hp < .5 && !v.lost[0]) { v.shed(0); v.calm = v.time + 60 } else if (v.hp < .22 && !v.lost[1]) { v.shed(1); v.calm = v.time + 60 } } if (jolt > 3.8 && !v.dark && Math.random() < .3) { v.dark = true; say('dark') }
+  }
   v.hook = i => at(HOOKS[i])
   return v
 }

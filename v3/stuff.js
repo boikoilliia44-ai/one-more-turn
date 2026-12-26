@@ -4,6 +4,7 @@ import * as W from './world.js'
 import { build, geometry, box, round, ball, pill, tube, ring, limb, slab, lathe, plate, canvas, paint, gloss, lump, AIR } from './shapes.js'
 import { TYPES, THINGS } from './kinds.js'
 import { doorLeaf } from './camper.js'
+import { boulder } from './land.js'
 
 const C = { wood: '#a9743f', pale: '#cf9d62', dark: '#6b4528', steel: '#b4b7b4', black: '#29282b', red: '#c23a26', cream: '#efe3c6' }, c = new T.Color(), R = Math.PI / 2
 const label = (w, h, draw) => new T.MeshLambertMaterial({ map: canvas(w, h, draw) })
@@ -34,7 +35,7 @@ const TINT = new T.Color('#dcae74'), TINT2 = new T.Color('#4f3322'), RUST = new 
 // The same dented ball as in the physics (sim.js), only finer
 function rock(k) {
   const { v, f } = W.sphere(k.heavy ? 3 : 2), g = new T.BufferGeometry(), col = [], r = k.size[0]; g.setAttribute('position', new T.Float32BufferAttribute(v.flatMap(p => { const q = W.dent(p, k.form); const n = W.fbm(p[0] * 3 + 9, p[1] * 3 + p[2] * 4, 3), t = c.set('#8b8a83').lerp(MOSS, Math.max(0, p[1] - .35) * .9 * n * 1.6).multiplyScalar(.72 + n * .5); col.push(t.r, t.g, t.b); return [q[0] * 1.1 * r, q[1] * .85 * r, q[2] * r] }), 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(f.flat()); g.computeVertexNormals()
-  const m = new T.Mesh(g, paint); m.castShadow = m.receiveShadow = true; return m
+  const m = new T.Mesh(g, boulder); m.castShadow = m.receiveShadow = true; return m
 }
 const MOSS = new T.Color('#6f7d43')
 
@@ -69,7 +70,7 @@ const c2 = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexStrin
 const fire = { step() {} }
 function camp(put) {
   const tent = build([[slab([[-1.15, 0], [0, 1.35], [1.15, 0]], 2.2, 0), (x, y, z) => c.set(Math.abs(z) > 1.05 ? '#d9b36a' : '#e08a3c')], [slab([[-.3, 0], [0, .95], [.3, 0]], .02), '#5a3b24', 0, 0, -1.11], [limb([[0, 1.33, -1.1, .02], [0, 1.5, -1.12, .02], [0, .05, -2.1, .012]], 5), '#efe3c6'], [limb([[-1.1, .06, -1.1, .012], [-1.7, 0, -1.4, .012]], 4), '#efe3c6'], [limb([[1.1, .06, -1.1, .012], [1.7, 0, -1.4, .012]], 4), '#efe3c6']]); put(tent, 3, 7.2, 0, 1.25)
-  const pit = [], rnd = W.random(3); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; pit.push([lump(.13 + rnd() * .05, 1, .2, i), '#8f8378', Math.cos(a) * .46, .04, Math.sin(a) * .46]) } for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .4; pit.push([limb([[Math.cos(a) * .3, .03, Math.sin(a) * .3, .05], [0, .3, 0, .035]], 6), i % 2 ? '#4a2f20' : '#2b211c']) } pit.push([limb([[-.6, 0, .1, .025], [0, 1.05, 0, .025]], 6), C.dark], [limb([[.6, 0, .1, .025], [0, 1.05, 0, .025]], 6), C.dark], [limb([[0, 0, -.7, .025], [0, 1.05, 0, .025]], 6), C.dark], [tube(.004, .004, .45, 4), C.steel, 0, .82, 0], [lathe([[0, .46], [.13, .46], [.16, .52], [.15, .62], [.14, .62]], 14), '#33343a']); put(build(pit), 4.4, 4.8)
+  const pit = [], rnd = W.random(3); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; pit.push([lump(.13 + rnd() * .05, 1, .2, i), '#8f8378', Math.cos(a) * .46, .04, Math.sin(a) * .46]) } for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .4; pit.push([limb([[Math.cos(a) * .3, .03, Math.sin(a) * .3, .05], [0, .3, 0, .035]], 6), i % 2 ? '#4a2f20' : '#2b211c']) } pit.push([limb([[-.6, 0, .1, .025], [0, 1.05, 0, .025]], 6), C.dark], [limb([[.6, 0, .1, .025], [0, 1.05, 0, .025]], 6), C.dark], [limb([[0, 0, -.7, .025], [0, 1.05, 0, .025]], 6), C.dark], [tube(.004, .004, .25, 4), C.steel, 0, .93, 0], [lathe([[0, .45], [.12, .45], [.155, .48], [.165, .55], [.165, .66], [.18, .668], [.178, .68], [.155, .676], [.15, .62], [0, .62]], 22), '#3a3b42'], [lathe([[.152, .62], [.1, .63], [0, .632]], 20), '#9a5526'], [limb([[-.168, .64, 0, .006], [-.13, .77, 0, .006], [0, .82, 0, .006], [.13, .77, 0, .006], [.168, .64, 0, .006]], 6, 3), C.steel], [lump(.03, 1, .2, 1), '#e08a3a', .05, .63, .04], [lump(.028, 1, .2, 2), '#e6c07a', -.06, .632, -.02], [lump(.026, 1, .2, 3), '#6f8f3c', .01, .632, -.08], [lump(.03, 1, .2, 4), '#b5532a', -.03, .63, .08], [limb([[.08, .62, -.04, .008], [.2, .86, -.12, .009]], 6), C.pale]); put(build(pit), 4.4, 4.8)
   const flameM = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92, toneMapped: false, depthWrite: false }), flames = [0, 1, 2].map(i => { const m = new T.Mesh(geometry([[lathe([[0, 0], [.12, .06], [.1, .2], [.04, .36], [0, .44]], 8), (x, y) => c.set('#ff7a1c').lerp(YEL, Math.max(0, 1 - y * 3))]]), flameM); put(m, 4.4, 4.8, .06); m.position.x += Math.cos(i * 2.1) * .09; m.position.z += Math.sin(i * 2.1) * .09; return m }); fire.step = t => flames.forEach((m, i) => { m.scale.set(1 + Math.sin(t * 9 + i) * .15, .8 + Math.sin(t * 13 + i * 2) * .25, 1); m.rotation.y = t * 2 + i })
   put(build([[pill(.2, 1.5, 12), '#7a5236', 0, .17, 0, 0, 0, R], [tube(.19, .19, 1.86, 12), '#dcae74', 0, .17, 0, 0, 0, R]]), 6.2, 5.9, 0, .5)
 }

@@ -4,7 +4,7 @@ import RAPIER from './lib/rapier.js'
 import { createSim, DT } from './sim.js'
 import { V, M, BIT, SIZE, N, HEAD, MAN, PEOPLE, NB, manAt, thingAt, beastAt, THINGS, TYPES } from './kinds.js'
 import { createStage } from './stage.js'
-import { createLand, setTime, hourAt } from './land.js'
+import { createLand, skins, setTime, hourAt } from './land.js'
 import { createView } from './view.js'
 import { createTouch } from './touch.js'
 import { createCoach } from './coach.js'
@@ -27,7 +27,7 @@ function act(name, ...a) { if (mode === 'guest') net?.send(0, Net.ACT, Net.json(
 function heard(name, a) { if (mode !== 'guest') box.push([name, a]); if (mode !== 'menu') happen(name, a) }
 
 // ---- What has happened: words, a jolt, dust
-const says2 = { stall: 'Двигун заглох', nostart: 'Не заводиться', kick: 'Завів на передачі, без зчеплення!', drown: 'Двигун наковтався води', fade: 'Гальма перегрілися й не тримають!', pile: 'Дошку принесло назад до моста', grind: 'Вижми зчеплення' }
+const says2 = { stall: 'Двигун заглох', nostart: 'Не заводиться', lug: 'Зависока передача. Перемкни нижче', cooked: 'Котлета засмажилась', drown: 'Двигун наковтався води', fade: 'Гальма перегрілися й не тримають!', pile: 'Дошку принесло назад до моста', grind: 'Вижми зчеплення' }
 function happen(n, a) {
   const mine = a[0] === cx.mine, name = i => cx.names[i] || (i === cx.mine ? 'Ти' : 'Друг'); sound?.play(n, a, F, cx.mine); if (says2[n]) touch.say(says2[n])
   if (n === 'crash') { view.shake(.35 + a[0]); view.fx.burst(F[1], F[2], F[3], 6 + a[0] * 14, { r: .8, g: .72, b: .6 }) } if (n === 'bump') view.shake(a[1] * .3); if (n === 'ouch' && mine) { touch.hurt(); view.shake(.5) }
@@ -57,7 +57,7 @@ function givePhoto(send) {
 // ---- One picture between two moments
 function blend(a, b, k, o) {
   const mix = (i, n) => { for (; n--; i++) o[i] = a[i] + (b[i] - a[i]) * k }, near = i => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 6, turn = i => { let d = 0, l = 0; for (let j = 0; j < 4; j++) d += a[i + j] * b[i + j]; const s = d < 0 ? -1 : 1; for (let j = 0; j < 4; j++) { o[i + j] = a[i + j] * (1 - k) + b[i + j] * k * s; l += o[i + j] ** 2 } l = Math.sqrt(l) || 1; for (let j = 0; j < 4; j++) o[i + j] /= l }
-  o.set(b); mix(0, 1); if (near(1)) { mix(1, 3); turn(4) } mix(8, 4); mix(V.drop, 4); mix(V.spin, 4); for (const w of [V.winch, V.winch + 8]) if (a[w] === b[w] && near(w + 1)) { mix(w + 1, 5) }
+  o.set(b); mix(0, 1); if (near(1)) { mix(1, 3); turn(4) } mix(8, 4); mix(V.leaf, 2); mix(V.grime, 1); mix(V.drop, 4); mix(V.spin, 4); for (const w of [V.winch, V.winch + 8]) if (a[w] === b[w] && near(w + 1)) { mix(w + 1, 5) }
   for (let i = 0; i < PEOPLE; i++) { const p = manAt(i); if (a[p] && b[p] && near(p + 1)) { mix(p + 1, 3); mix(p + M.pace, 1); mix(p + M.speed, 1); o[p + 4] = a[p + 4] + wrap(b[p + 4] - a[p + 4]) * k; mix(p + 5, 1) } } for (let i = 0; i < N; i++) { const p = thingAt(i); if (a[p] && b[p] && near(p + 1)) { mix(p + 1, 3); turn(p + 4) } }
   for (let i = 0; i < NB; i++) { const p = beastAt(i); if (a[p] && a[p] === b[p] && near(p + 1)) { mix(p + 1, 3); o[p + 4] = a[p + 4] + wrap(b[p + 4] - a[p + 4]) * k; if (b[p + 6] >= a[p + 6]) mix(p + 6, 1); if (a[p + 5] === b[p + 5]) mix(p + 7, 1) } }
 }
@@ -142,7 +142,7 @@ document.addEventListener('pointerlockchange', () => { if (!phone && !document.p
 
 // ---- Begin
 async function boot() {
-  await pause(30); stage = createStage($('view'), { phone }); cx.stage = stage; if (kept.gloss === 'fast') { stage.scale = .6; stage.fit() } says('Саджаю ліс…'); await pause(20); land = createLand(stage.scene, phone); says('Мию кемпер…'); await pause(20); view = cx.view = createView(stage, phone); says('Прогріваю двигун…'); await pause(20)
+  await pause(30); stage = createStage($('view'), { phone }); cx.stage = stage; if (kept.gloss === 'fast') { stage.scale = .6; stage.fit() } says('Саджаю ліс…'); await skins(); land = createLand(stage.scene, phone); says('Мию кемпер…'); await pause(20); view = cx.view = createView(stage, phone); says('Прогріваю двигун…'); await pause(20)
   sound = cx.sound = createSound(); sound.set(kept); sim = await createSim(RAPIER.default || RAPIER, heard); for (let i = 0; i < 90; i++) sim.step(); sim.fill(B); A.set(B); F.set(B); touch = createTouch(cx); coach = createCoach(cx); show('fps', !!kept.fps)
   $('go').onclick = () => host(false); $('host').onclick = () => host(true); $('join').onclick = () => { keep('name', $('name').value.trim().slice(0, 12)); show('menu', false); show('enter', true); $('why').textContent = '' }; $('back').onclick = () => { net?.close(); net = null; show('enter', false); show('menu', true) }
   const go = () => { const c = Net.cleanCode($('code').value); if (c) { sound.wake(); enter(c) } else $('why').textContent = 'Код складається з шести цифр.' }; $('enterGo').onclick = go; $('code').onkeydown = e => { if (e.key === 'Enter') go() }

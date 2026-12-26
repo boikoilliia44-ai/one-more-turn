@@ -1,7 +1,9 @@
 // What the picture of the game is made of: one row of numbers that the host fills 20 to 60 times a second. Everything that is drawn is read from it.
-export const HEAD = 60, MAN = 20, PEOPLE = 4, THING = 8
+export const HEAD = 64, MAN = 20, PEOPLE = 4, THING = 8
 // The van: 0 time, 1-3 place, 4-7 turn, then:
-export const V = { speed: 8, rpm: 9, steer: 10, gas: 11, flags: 12, drop: 13, spin: 17, winch: 21, body: 37, engine: 38, wheel: 39, fuel: 43, stop: 44, along: 45, slip: 46, done: 50, clock: 51, wet: 52, gear: 53, clutch: 54, heat: 55, broke: 56, tape: 57, crank: 58 }
+export const V = { speed: 8, rpm: 9, steer: 10, gas: 11, flags: 12, drop: 13, spin: 17, winch: 21, body: 37, engine: 38, wheel: 39, fuel: 43, stop: 44, along: 45, slip: 46, done: 50, clock: 51, wet: 52, gear: 53, clutch: 54, heat: 55, broke: 56, tape: 57, crank: 58, leaf: 59, lid: 60, small: 61, grime: 62 }
+// Small things one can switch. leaf and lid: how far the door and the hatch stand open, 0 to 1; grime: mud on the windscreen
+export const SMALL = { wipe: 1, lamp: 2, stove: 4 }
 export const FLAG = { on: 1, brake: 2, lights: 4, horn: 8, braking: 16, back: 32, door: 64, lost: 128 }
 // A winch, 8 numbers: state (0 on the bumper, 1 in a hand, 2 loose, 3 hooked), place of the hook, length, tension 0..1, motor, who
 export const WINCH = 8, STOWED = 0, HELD = 1, LOOSE = 2, SET = 3, ROPE = 28
@@ -12,13 +14,19 @@ export const BIT = { ground: 1, down: 2, van: 4, out: 8, wet: 16, use: 32 }
 // ---- The van, in its own metres: x right, y up from the floor, −z forward
 export const WHEELS = [[-.98, -1.95], [.98, -1.95], [-.98, 1.8], [.98, 1.8]], RADIUS = .42, SPRING = { top: -.02, long: .5 }
 export const HOOKS = [{ x: 0, y: -.12, z: -3.28 }, { x: 0, y: -.12, z: 3.26 }], DOOR = { x: 1.12, z: -.62, half: .4 }
-export const SEATS = [{ x: -.55, y: .5, z: -1.82, yaw: 0, name: 'Кермо' }, { x: .55, y: .5, z: -1.82, yaw: 0, name: 'Місце поруч' }, { x: .72, y: .5, z: .28, yaw: Math.PI, name: 'Диванчик' }, { x: .72, y: .5, z: 1.42, yaw: 0, name: 'Диванчик' }]
+export const SEATS = [{ x: -.55, y: .5, z: -1.82, yaw: 0, name: 'Кермо' }, { x: .55, y: .5, z: -1.82, yaw: 0, name: 'Місце поруч' }, { x: .72, y: .5, z: .28, yaw: Math.PI, name: 'Диванчик' }, { x: .72, y: .5, z: 1.42, yaw: 0, name: 'Диванчик' },
+  { x: -.62, y: .5, z: 2.05, yaw: 0, name: 'Ліжко' }, { x: 0, y: .5, z: 2.05, yaw: 0, name: 'Ліжко' }, { x: .62, y: .5, z: 2.05, yaw: 0, name: 'Ліжко' }]
 // Boxes one bumps into: half sizes, then the middle
 export const BOXES = [
-  [1.12, .09, 3.02, 0, -.09, 0], [1.1, .15, .12, 0, -.13, -3.1], [1.1, .15, .1, 0, -.13, 3.1], [1.12, .05, 2.96, 0, 2.03, 0],
+  [1.12, .09, 3.02, 0, -.09, 0], [1.1, .15, .12, 0, -.13, -3.1], [1.1, .15, .1, 0, -.13, 3.1], [1.12, .05, 1.84, 0, 2.03, -1.12],
   [.04, 1, 3, -1.1, 1, 0], [.04, 1, .98, 1.1, 1, -2.02], [.04, 1, 1.61, 1.1, 1, 1.39], [.04, .06, .4, 1.1, 1.94, -.62], [1.1, 1, .05, 0, 1, -2.98], [1.1, 1, .05, 0, 1, 2.98],
   [.28, .43, .72, -.8, .43, .12], [.28, .98, .26, -.8, .98, 1.12], [.34, .03, .3, .74, .74, .85], [.36, .22, .2, .72, .22, .26], [.36, .22, .2, .72, .22, 1.44], [1.06, .24, .6, 0, .24, 2.4],
-  [1.06, .4, .2, 0, .4, -2.75], [.25, .2, .24, -.55, .2, -1.82], [.25, .2, .24, .55, .2, -1.82], [.2, .03, .38, 1.28, -.4, -.62]]
+  [1.06, .4, .2, 0, .4, -2.75], [.25, .2, .24, -.55, .2, -1.82], [.25, .2, .24, .55, .2, -1.82], [.2, .03, .38, 1.28, -.4, -.62],
+  // The roof round the hatch, and what is tied down on it
+  [1.12, .05, .72, 0, 2.03, 2.24], [.31, .05, .4, -.81, 2.03, 1.12], [.41, .05, .4, .71, 2.03, 1.12], [.36, .13, .43, 0, 2.25, -.6], [.43, .13, .25, -.3, 2.29, .2], [.3, .1, .23, .38, 2.26, .25], [.62, .13, .13, 0, 2.27, 2.3]]
+// The hatch: the middle of the hole and half its side. Ladders: where one hangs on it, how low and how high it goes, which way one steps off at the top; the first needs the open hatch
+export const HATCH = { x: -.1, z: 1.12, half: .4 }, LADDERS = [{ x: -.17, z: 1.12, low: 0, top: 2.1, out: [1, 0], face: [-1, 0], hatch: true }, { x: .77, z: 3.4, low: -1.2, top: 2.1, out: [0, -1], face: [0, -1] }]
+export const STOVE = { x: -.8, y: .9, z: .5 }
 
 // ---- Things to carry. size: half a box { x, y, z }, or r and h for a can; mass in kilograms
 const plank = { name: 'Дошка', shape: 'box', size: [.33, .05, 2.8], mass: 18, along: true }, meat = { name: 'Котлета', shape: 'can', size: [.075, .025], mass: .3, eat: 45 }
@@ -34,7 +42,7 @@ export const TYPES = {
 // Which things there are. in: they start in the van, at: along the road { s, a }
 export const THINGS = [
   { type: 'log', road: 'log' }, { type: 'plank', road: 'pile', n: 0 }, { type: 'plank', road: 'pile', n: 1 }, { type: 'plank', road: 'pile', n: 2 },
-  { type: 'hammer', in: [-.8, .92, -.35] }, { type: 'scrap', in: [-.8, .92, .05] }, { type: 'scrap', in: [-.8, .98, .05] }, { type: 'scrap', road: 'gap', a: 3.2 }, { type: 'oil', in: [-.8, 1, .5] }, { type: 'fuel', road: 'camp', a: -2.6, f: 7 }, { type: 'wheel', in: [.1, .75, 2.6] },
+  { type: 'hammer', in: [-.8, .92, -.35] }, { type: 'scrap', in: [-.8, .92, .05] }, { type: 'scrap', in: [-.8, .98, .05] }, { type: 'scrap', road: 'gap', a: 3.2 }, { type: 'oil', in: [.6, .7, 2.5] }, { type: 'fuel', road: 'camp', a: -2.6, f: 7 }, { type: 'wheel', in: [.1, .75, 2.6] },
   { type: 'meat', in: [.62, .82, .75] }, { type: 'meat', in: [.85, .82, .75] }, { type: 'meat', in: [.62, .82, .98] }, { type: 'meat', in: [.85, .82, .98] }, { type: 'soda', in: [.95, .86, .62] }, { type: 'soda', in: [.52, .86, .62] }, { type: 'kit', in: [-.5, .62, 2.3] },
   { type: 'ball', road: 'camp', a: 2.7, f: 5 }, { type: 'box', road: 'camp', a: 3.6, f: 2 }, { type: 'chair', road: 'camp', a: 3.9, f: 4.4 }, { type: 'chair', road: 'camp', a: 5.6, f: 3.4 }, { type: 'radio', in: [-.35, .92, -2.75] }, { type: 'scrap', road: 'bank', a: 3.4 },
   ...[['boulder', -2.85, .2, 0], ['boulder', .05, -.2, 0], ['boulder', 3, .3, 0], ['slab', 1.3, -1.2, 0], ['slab', -3.1, .7, 0], ['slab', 3.4, -.3, 0], ['stone', -.6, -1.3, 0], ['stone', .9, -1.1, 0], ['stone', -2.5, -1, 0], ['stone', 2.7, 1.9, 0], ['stone', .2, .9, .3], ['stone', -.7, .2, .75], ['stone', 1, -.2, .7]].map(([type, a, f, up]) => ({ type, road: 'fall', a, f, up }))]
