@@ -38,6 +38,9 @@ export function createVan({ R, world, group, say }) {
   v.setHatch = open => { if (v.hatch === open) return; v.hatch = open; lid.setEnabled(!open); say('hatch', open ? 1 : 0) }
   // How fast the point p of the world moves with the van
   v.drift = p => { const a = body.angvel(), r = sub(p, body.worldCom()); return add(body.linvel(), cross(a, r)) }
+  // The solver splits a step into four and lets gravity in bit by bit, so after a step the body claims to fall by this much even when it stands still.
+  // The tyres must not believe it, and all four must feel the same moment: otherwise they pull against each other and the parked camper crawls away
+  const REST = { x: 0, y: G * .375 / 60, z: 0 }
   v.inside = p => { const m = back(body.rotation(), sub(p, body.translation())); return Math.abs(m.x) < 1.1 && Math.abs(m.z) < 2.98 && m.y > -.1 && m.y < 2.05 }; v.local = p => back(body.rotation(), sub(p, body.translation()))
 
   // ---- The key and the gear lever
@@ -66,7 +69,7 @@ export function createVan({ R, world, group, say }) {
     const aim = clamp(want.steer, -1, 1) * mix(.58, .2, clamp(fast / 9, 0, 1)); v.steer += clamp(aim - v.steer, -1.7 * dt, 1.7 * dt)
     let gas = clamp(want.gas, -1, 1); v.brake = 0; if (want.driver) v.auto = !!want.auto; else if (v.auto) v.gear = 0; if (want.driver && !v.auto) v.clutch = want.clutch || 0; else if (!want.driver) v.clutch = 0
     if (v.auto) { if (gas < 0 && speed > .5) { v.brake = -gas; gas = 0 } else if (gas > 0 && speed < -.5) { v.brake = gas; gas = 0 } } else if (gas < 0) { v.brake = -gas; gas = 0 }
-    if (want.driver && !gas && fast < .5) v.brake = Math.max(v.brake, .7)                          // the foot rests on the brake
+    if (want.driver && !gas && fast < 1.2) v.brake = Math.max(v.brake, fast < .15 ? 1 : clamp((1.2 - fast) / .5, 0, .45))                          // the foot rests on the brake, softly until the camper stands
     // Whoever steps on the gas wants to go: the handbrake lets go by itself
     v.haul = want.driver && v.hand && v.on && v.gear && gas > .3 || want.driver && v.hand && v.on && v.auto && Math.abs(gas) > .3 ? v.haul + dt : 0; if (v.haul > .45) { v.hand = false; say('lever', 1) }
     const alive = v.on && v.engine > .02 && v.fuel > 0; if (v.on && !alive) { v.on = false; say('stall') } if (!alive) gas = 0
@@ -75,7 +78,7 @@ export function createVan({ R, world, group, say }) {
     v.gas = Math.abs(gas); v.back = v.gear < 0; const pull = motor(dt, gas, speed, alive)
     if (alive) v.fuel = Math.max(0, v.fuel - dt * (.00016 + Math.abs(gas) * .0005))
 
-    let floor = 0, wetness = 0
+    let floor = 0, wetness = 0; const lin = add(body.linvel(), REST), ang = body.angvel(), com = body.worldCom()
     for (const w of wheels) {
       const top = at({ x: w.x, y: SPRING.top + TALL - .06, z: w.z }), far = SPRING.long + TALL, hit = world.castShape(top, q, scale(up, -1), ball, 0, far, true, undefined, group.wheel, undefined, body)
       const fall = hit ? hit.time_of_impact : far, raw = far - fall, comp = w.on ? Math.min(raw, w.comp + 2.4 * dt) : raw, y = SPRING.top - .06 + comp - SPRING.long; w.y = Math.min(y, SPRING.top + .1); w.on = !!hit; w.slip *= .9     // a tyre gives way a little before the spring does
@@ -87,11 +90,11 @@ export function createVan({ R, world, group, say }) {
       let N = STIFF * comp + (rate > 0 ? 2500 : 3300) * rate; if (comp > .5) { N += (comp - .5) * 190000; if (rate > 1.5) { if (rate > 2.4) v.tyres[w.i] = Math.max(0, v.tyres[w.i] - (rate - 2.4) * .008); say('bump', w.i, +clamp(rate / 2.4, .2, 1).toFixed(2)) } } N = clamp(N, 0, 34000)
       const kind = mover || hit.collider !== world.ground && c.y > W.height(c.x, c.z) + .25 ? W.GROUND.dirt : W.ground(c.x, c.z), flat = v.tyres[w.i] <= 0, grip = W.GRIP[kind] * (flat ? .7 : 1); w.ground = kind
       const head = rot(q, { x: Math.sin(steer), y: 0, z: -Math.cos(steer) }), f = unit(sub(head, scale(n, dot(head, n)))), side = cross(f, n)
-      const vp = sub(v.drift(c), mover ? mover.velocityAtPoint(c) : W.vec0), vl = dot(vp, f), vs = dot(vp, side), most = grip * N
+      const own = add(lin, cross(ang, sub(c, com))), vp = mover ? sub(own, add(mover.velocityAtPoint(c), REST)) : own, vl = dot(vp, f), vs = dot(vp, side), most = grip * N
       // Rubber: it holds like a spring until it slides
       w.sx = (w.sx + vs * dt) * Math.exp(-Math.abs(vl) * dt / .35); let fx = -(KT * w.sx + CT * vs), fl
       const lock = Math.max(v.hand ? 1 : 0, v.brake)
-      if (lock > .02) { w.sz = clamp(w.sz + vl * dt, -.2, .2); fl = clamp(-(KT * w.sz + CT * vl), -most * lock, most * lock); w.spin = Math.abs(vl) < .3 || v.hand ? 0 : vl / RADIUS * .6 }
+      if (lock > .02) { const wind = most * lock / KT; w.sz = clamp(w.sz + vl * dt, -wind, wind); fl = clamp(-(KT * w.sz + CT * vl), -most * lock, most * lock); w.spin = Math.abs(vl) < .3 || v.hand ? 0 : vl / RADIUS * .6 }
       else {
         w.sz *= .8; const drag = (kind === 2 ? .05 : .025) * (flat ? 3 : 1) + .012 * Math.abs(vl); fl = -clamp(vl * 900, -drag * N, drag * N); if (!w.front) fl += pull / 2
         const over = Math.abs(fl) - most; if (over > 0 && !w.front) { fl *= .88 * most / Math.abs(fl); w.slip = Math.min(1, w.slip + over / 9000 + .12) } w.spin = vl / RADIUS + (w.slip > .15 ? Math.sign(pull) * w.slip * 26 : 0)

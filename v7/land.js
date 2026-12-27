@@ -116,8 +116,12 @@ function boulders(land) {
 // The cliffs block by block, and rows of great rocks beyond the edge of the map
 function cliffsides(land, phone) {
   const far = [], r = W.random(31), X = W.X0 + W.NX / 2, Z = W.Z0 + W.NZ / 2
-  for (let i = 0; i < 15; i++) { const a = (i + r() * .5) / 15 * 6.283, cx = X + Math.cos(a) * (W.NX / 2 + 95 + r() * 90), cz = Z + Math.sin(a) * (W.NZ / 2 + 80 + r() * 90), up = 70 + r() * 62; for (let n = 0; n < 15; n++) { const b = r() * 6.283, l = Math.sqrt(n / 15) * (95 + r() * 40), R = 26 + r() * 22; far.push({ x: cx + Math.cos(b) * l, z: cz + Math.sin(b) * l, y: 6, r: R, h: up * (1.08 - l / 170) * (.7 + r() * .4), a: r() * 6.3, seed: Math.floor(r() * 1e6), away: 1 }) } }
+  for (let i = 0; i < 15; i++) { const a = (i + r() * .5) / 15 * 6.283, cx = X + Math.cos(a) * (W.NX / 2 + 95 + r() * 90), cz = Z + Math.sin(a) * (W.NZ / 2 + 80 + r() * 90), up = 70 + r() * 62; for (let n = 0; n < 15; n++) { const b = r() * 6.283, l = Math.sqrt(n / 15) * (95 + r() * 40), R = 26 + r() * 22; let x = cx + Math.cos(b) * l, z = cz + Math.sin(b) * l
+    // None may reach into the map: there it would stand in the middle of the road without anybody bumping into it
+    const dx = W.NX / 2 + R * 1.5 - Math.abs(x - X), dz = W.NZ / 2 + R * 1.5 - Math.abs(z - Z); if (dx > 0 && dz > 0) { if (dx < dz) x += Math.sign(x - X) * dx; else z += Math.sign(z - Z) * dz }
+    far.push({ x, z, y: 6, r: R, h: up * (1.08 - l / 170) * (.7 + r() * .4), a: r() * 6.3, seed: Math.floor(r() * 1e6), away: 1 }) } }
   const cells = new Map(); for (const t of [...W.CRAGS, ...far]) { const L = W.far(t.x, t.z) < 50 ? 72 : 180, k = L + ',' + Math.floor(t.x / L) + ',' + Math.floor(t.z / L); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t) }
+  land.userData.far = far
   for (const list of cells.values()) {
     const pos = [], nor = [], col = [], lawn = [], idx = []; let near = false
     for (const t of list) {
