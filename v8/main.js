@@ -37,6 +37,8 @@ function happen(n, a) {
   if (n === 'eat' && a[1] === 'beer') touch.say(mine ? 'Добре пішло' : name(a[0]) + ' п’є пиво'); if (n === 'smoke' && mine) touch.say('Перекур')
   if (n === 'shed') { touch.say(a[0] ? 'Задня стінка відпала!' : 'Двері відпали!', 3.5); view.shake(.6) } if (n === 'dark') touch.say('Фари розбились'); if (n === 'fixed' && mine) touch.say(['Двері на місці', 'Стінка на місці', 'Фари знову світять'][a[1]])
   if (n === 'howl' && view.zoo[a[0]]) view.zoo[a[0]].m2.howl = 2; if (n === 'smash') view.shake(.8); if (n === 'swipe' && a[1]) view.shake(.4); const me2 = a[1] === cx.mine; if (n === 'grab') { touch.say(me2 ? 'Орел схопив тебе!' : name(a[1]) + ' полетів з орлом!', 3); if (me2) view.shake(.8) } if (n === 'fangs') touch.say(me2 ? 'Тебе вкусила змія' : name(a[1]) + ' отруєний', 3); if (n === 'bite2' && me2) view.shake(.5); if (n === 'munch') touch.say('Ведмідь їсть котлету')
+  if (mode === 'host') { if (n === 'stop') { keep('trip', sim.clock); keep('stop', a[0] === W.STOPS.length - 1 ? 0 : a[0]) } if (n === 'again') keep('stop', 0) } if (n === 'resume') touch.stop(W.STOPS[a[0]].name, 'Їдемо далі')
+  if (n === 'rumble') { touch.say('Каменепад!', 3); view.shake(.5) } if (n === 'gate' && !a[0] && F[V.lift] > .9) touch.say('Брама відкрита'); if (n === 'raft') touch.say(a[0] ? 'Пором рушив' : 'Причалили')
   if (n === 'done') setTimeout(picture, 2600)
   if (n === 'names') cx.names = a; if (n === 'bye') { touch.say('Господар закінчив поїздку', 9); setTimeout(() => location.reload(), 2500) } if (n === 'came' && a[0] !== cx.mine) touch.say((a[1] || 'Друг') + ' у кемпері'); if (n === 'gone') touch.say((a[1] || 'Друг') + ' поїхав додому'); if (n === 'tape') touch.say(a[0] ? 'Касета: ' + TAPES[a[0] - 1] : 'Тиша')
   if (n === 'sit' && mine) { me.yaw = view.heading + (a[1] === 2 ? Math.PI : 0); me.pitch = a[1] ? 0 : -.15 }
@@ -57,7 +59,7 @@ function givePhoto(send) {
 // ---- One picture between two moments
 function blend(a, b, k, o) {
   const mix = (i, n) => { for (; n--; i++) o[i] = a[i] + (b[i] - a[i]) * k }, near = i => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 6, turn = i => { let d = 0, l = 0; for (let j = 0; j < 4; j++) d += a[i + j] * b[i + j]; const s = d < 0 ? -1 : 1; for (let j = 0; j < 4; j++) { o[i + j] = a[i + j] * (1 - k) + b[i + j] * k * s; l += o[i + j] ** 2 } l = Math.sqrt(l) || 1; for (let j = 0; j < 4; j++) o[i + j] /= l }
-  o.set(b); mix(0, 1); if (near(1)) { mix(1, 3); turn(4) } mix(8, 4); mix(V.leaf, 2); mix(V.grime, 1); mix(V.drop, 4); mix(V.spin, 4); for (const w of [V.winch, V.winch + 8]) if (a[w] === b[w] && near(w + 1)) { mix(w + 1, 5) }
+  o.set(b); mix(0, 1); if (near(1)) { mix(1, 3); turn(4) } mix(8, 4); mix(V.leaf, 2); mix(V.grime, 1); mix(V.lift, 1); if (Math.abs(a[V.raft] - b[V.raft]) < 2) mix(V.raft, 1); mix(V.drop, 4); mix(V.spin, 4); for (const w of [V.winch, V.winch + 8]) if (a[w] === b[w] && near(w + 1)) { mix(w + 1, 5) }
   for (let i = 0; i < PEOPLE; i++) { const p = manAt(i); if (a[p] && b[p] && near(p + 1)) { mix(p + 1, 3); mix(p + M.pace, 1); mix(p + M.speed, 1); o[p + 4] = a[p + 4] + wrap(b[p + 4] - a[p + 4]) * k; mix(p + 5, 1) } } for (let i = 0; i < N; i++) { const p = thingAt(i); if (a[p] && b[p] && near(p + 1)) { mix(p + 1, 3); turn(p + 4) } }
   for (let i = 0; i < NB; i++) { const p = beastAt(i); if (a[p] && a[p] === b[p] && near(p + 1)) { mix(p + 1, 3); o[p + 4] = a[p + 4] + wrap(b[p + 4] - a[p + 4]) * k; if (b[p + 6] >= a[p + 6]) mix(p + 6, 1); if (a[p + 5] === b[p + 5]) mix(p + 7, 1) } }
 }
@@ -118,7 +120,7 @@ function enter(c) {
 }
 
 // ---- Menus
-function menu() { show('menu', true); show('hud', false); cx.play = false; $('name').value = kept.name }
+function menu() { const k = kept.stop > 0 && W.STOPS[kept.stop] ? kept.stop : 0; $('go').textContent = k ? 'Далі: ' + W.STOPS[k].name : 'Їхати'; show('fresh', !!k); show('menu', true); show('hud', false); cx.play = false; $('name').value = kept.name }
 // The hero: every button takes the next thing in its row
 function dress() {
   show('menu', false); show('dress', true); const o = rowsOf(kept.look), b = (t, f, on) => { const e = document.createElement('button'); e.innerHTML = t; e.onclick = f; if (on) e.classList.add('on'); return e }, put = c => { keep('look', c); dress() }
@@ -126,7 +128,7 @@ function dress() {
   $('rows').replaceChildren(...ROWS.map((r, i) => b(`<span>${r.name}</span>${r.color ? `<i style="background:${r.list[o[i]]}"></i>` : `<b>${r.list[o[i]]}</b>`}`, () => { const n = [...o]; n[i] = (n[i] + 1) % r.list.length; put(codeOf(n)) })))
 }
 function start() { view.hero(null); for (const id of ['menu', 'enter', 'pause', 'dress']) show(id, false); show('hud', true); cx.play = true; turned = null; last = now2(); document.activeElement?.blur(); sound.wake(); wide(); awake(); if (mode === 'host') { me.yaw = Math.atan2(-(F[1] - F[manAt(0) + 1]), -(F[3] - F[manAt(0) + 3])); me.pitch = -.05 } }
-function host(friends) { keep('name', $('name').value.trim().slice(0, 12)); mode = 'host'; cx.mine = 0; cx.names[0] = kept.name; sim.join(0, kept.look); sim.fill(B); A.set(B); F.set(B); start(); if (friends) { open(); openPause() } }
+function host(friends) { keep('name', $('name').value.trim().slice(0, 12)); mode = 'host'; cx.mine = 0; cx.names[0] = kept.name; sim.join(0, kept.look); if (kept.stop > 0) sim.resume(kept.stop, kept.trip); sim.fill(B); A.set(B); F.set(B); start(); if (kept.stop > 0) { const r = W.at(W.STOPS[kept.stop].s); me.yaw = Math.atan2(-r.dx, -r.dz) } if (friends) { open(); openPause() } }
 async function wide() { if (!phone || window.App) return; try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape') } catch {} }
 let lock = null; async function awake() { try { lock = await navigator.wakeLock?.request('screen') } catch {} } document.addEventListener('visibilitychange', () => { if (!document.hidden && cx.play) awake(); last = now2() })
 function openPause() {
@@ -144,7 +146,7 @@ document.addEventListener('pointerlockchange', () => { if (!phone && !document.p
 async function boot() {
   await pause(30); stage = createStage($('view'), { phone }); cx.stage = stage; if (kept.gloss === 'fast') { stage.scale = .6; stage.fit() } says('Саджаю ліс…'); await skins(); land = createLand(stage.scene, phone); says('Мию кемпер…'); await pause(20); view = cx.view = createView(stage, phone); says('Прогріваю двигун…'); await pause(20)
   sound = cx.sound = createSound(); sound.set(kept); sim = await createSim(RAPIER.default || RAPIER, heard); for (let i = 0; i < 90; i++) sim.step(); sim.fill(B); A.set(B); F.set(B); touch = createTouch(cx); coach = createCoach(cx); show('fps', !!kept.fps)
-  $('go').onclick = () => host(false); $('host').onclick = () => host(true); $('join').onclick = () => { keep('name', $('name').value.trim().slice(0, 12)); show('menu', false); show('enter', true); $('why').textContent = '' }; $('back').onclick = () => { net?.close(); net = null; show('enter', false); show('menu', true) }
+  $('go').onclick = () => host(false); $('fresh').onclick = () => { keep('stop', 0); menu() }; $('host').onclick = () => host(true); $('join').onclick = () => { keep('name', $('name').value.trim().slice(0, 12)); show('menu', false); show('enter', true); $('why').textContent = '' }; $('back').onclick = () => { net?.close(); net = null; show('enter', false); show('menu', true) }
   const go = () => { const c = Net.cleanCode($('code').value); if (c) { sound.wake(); enter(c) } else $('why').textContent = 'Код складається з шести цифр.' }; $('enterGo').onclick = go; $('code').onkeydown = e => { if (e.key === 'Enter') go() }
   $('shotSave').onclick = () => givePhoto(false); $('shotSend').onclick = () => givePhoto(true); $('shotOn').onclick = () => { show('photo', false); cx.play = true; cx.quiet = false; last = now2() }
   $('hero').onclick = dress; $('dressed').onclick = () => { show('dress', false); menu() }

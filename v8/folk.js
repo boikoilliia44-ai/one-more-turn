@@ -9,9 +9,9 @@ export function createFolk({ R, world, van, group, say, things }) {
   const foot = new R.Ball(.16)
   const people = [0, 1, 2, 3].map(i => {
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().lockRotations().setCanSleep(false).setLinearDamping(0).setEnabled(false).setCcdEnabled(true)), wall = world.createCollider(R.ColliderDesc.capsule(.26, .24).setMass(MASS).setFriction(0).setFrictionCombineRule(R.CoefficientCombineRule.Min).setCollisionGroups(group.man(i)), body)
-    const m = { i, body, wall, used: false, x: 0, y: 0, yaw: 0, pitch: 0, far: 1.5, seat: null, item: null, hook: null, hp: 1, down: 0, out: 0, on: null, ground: false, leap: 0, jump: 0, sky: 0, fell: 0, pace: 0, speed: 0, emote: 0, emoteT: 0, talk: 0, lost: 0, using: 0, look: i, hand: ZERO, stuck: 0, safe: 0, wound: 0, poison: 0, drunk: 0, smoke: 0, grab: null, kick: 0, ride: null, jolt: 0, climb: null, off: 0, over: 0, way: null }
+    const m = { i, body, wall, used: false, x: 0, y: 0, yaw: 0, pitch: 0, far: 1.5, seat: null, item: null, hook: null, hp: 1, down: 0, out: 0, on: null, ground: false, leap: 0, jump: 0, sky: 0, fell: 0, pace: 0, speed: 0, emote: 0, emoteT: 0, talk: 0, lost: 0, using: 0, look: i, hand: ZERO, stuck: 0, safe: 0, wound: 0, poison: 0, drunk: 0, smoke: 0, grab: null, kick: 0, ride: null, jolt: 0, climb: null, off: 0, over: 0, way: null, haul: false }
     m.drop = v => { const t = m.item; if (!t) return; m.item = null; t.by = null; t.shape.setCollisionGroups(group.item); t.body.setGravityScale(1, true); if (v) t.body.setLinvel(v, true); if (t.kind.along) things.settle?.(t) }
-    m.fall = () => { if (m.down > 0 || m.safe > 0) return; m.up(); m.down = 1.5; m.drop(); if (m.hook) m.letGo(); body.lockRotations(false, true); wall.setFriction(.5); const v = body.linvel(); body.applyTorqueImpulse({ x: v.z * 5 + 4, y: 0, z: -v.x * 5 + 3 }, true); say('fall', i) }
+    m.fall = () => { if (m.down > 0 || m.safe > 0) return; m.up(); m.haul = 0; m.down = 1.5; m.drop(); if (m.hook) m.letGo(); body.lockRotations(false, true); wall.setFriction(.5); const v = body.linvel(); body.applyTorqueImpulse({ x: v.z * 5 + 4, y: 0, z: -v.x * 5 + 3 }, true); say('fall', i) }
     m.rise = () => { m.down = 0; m.safe = .8; body.setRotation(ONE, true); body.setAngvel(ZERO, true); body.lockRotations(true, true); wall.setFriction(0); const p = body.translation(); body.setTranslation({ x: p.x, y: Math.max(p.y + .4, van.inside(p) ? -99 : W.height(p.x, p.z) + .7), z: p.z }, true) }
     m.hurt = k => { if (m.safe > 0 || m.out) return; m.hp = Math.max(0, m.hp - k); m.wound = Math.min(.8, m.wound + k * .55); say('ouch', i, +k.toFixed(2)); if (m.hp <= 0) { m.up(); m.drop(); if (m.hook) m.letGo(); m.out = 1e-3; body.lockRotations(false, true); wall.setFriction(.5); say('out', i) } }
     m.to = p => { body.setTranslation(p, true); body.setLinvel(ZERO, true); m.fell = 0; m.lost = 0; m.safe = 1; m.grab = m.climb = null; m.over = 0 }
@@ -25,7 +25,7 @@ export function createFolk({ R, world, van, group, say, things }) {
     const b = m.body; m.safe -= dt; m.poison = Math.max(0, m.poison - dt); m.drunk = Math.max(0, m.drunk - dt); m.smoke = Math.max(0, m.smoke - dt); if (m.poison > 0 && !m.out) m.hp = Math.max(.06, m.hp - dt * .017)
     if (m.grab) { m.on = null; m.ground = false; m.speed = 0; if (m.jump > 0) { m.kick++; m.jump = 0 } return }
     if (m.emoteT > 0 && (m.emoteT -= dt) <= 0) m.emote = 0
-    if (m.seat) { m.on = van.body; m.ground = true; m.speed = 0; m.hand = van.at({ x: m.seat.x, y: 1, z: m.seat.z - .4 }); m.fell = 0; return }
+    if (m.seat) { m.haul = 0; m.on = van.body; m.ground = true; m.speed = 0; m.hand = van.at({ x: m.seat.x, y: 1, z: m.seat.z - .4 }); m.fell = 0; return }
     const p = b.translation(), v = b.linvel(), look = aim(m.yaw, m.pitch); m.hand = add(add(p, look, .6), { x: 0, y: .36, z: 0 })
     if (m.out) { m.out += dt; m.on = null; return }
     if (m.down > 0) { m.on = null; if ((m.down -= dt) <= 0) m.rise(); return }

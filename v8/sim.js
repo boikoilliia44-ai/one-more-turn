@@ -6,11 +6,12 @@ import { createVan } from './van.js'
 import { createWinches } from './winch.js'
 import { createFolk } from './folk.js'
 import { createBeasts } from './beasts.js'
+import { createWorks } from './works.js'
 
 export const DT = 1 / 60
 const COOKED = 9                                                           // so many seconds on the fire
 const { clamp } = W, G = (is, sees) => is << 16 | sees, EARTH = 1, VAN = 2, ITEM = 4, MAN = 8 | 16 | 32 | 64, LAID = 128, STEP = 256
-const group = { earth: G(EARTH, 0xffff), van: G(VAN, EARTH | ITEM | MAN | LAID), item: G(ITEM, 0xffff), man: i => G(8 << i, EARTH | VAN | ITEM | MAN | LAID), held: i => G(ITEM, 0xffff & ~(8 << i)), laid: G(LAID, MAN | ITEM | VAN), wheel: G(VAN, EARTH | ITEM | LAID), foot: G(MAN, EARTH | VAN | ITEM | LAID | STEP), ramp: G(STEP, MAN) }
+const group = { earth: G(EARTH, 0xffff), van: G(VAN, EARTH | ITEM | MAN | LAID), item: G(ITEM, 0xffff), man: i => G(8 << i, EARTH | VAN | ITEM | MAN | LAID), held: i => G(ITEM, 0xffff & ~(8 << i)), laid: G(LAID, MAN | ITEM | VAN), wheel: G(VAN, EARTH | ITEM | LAID), foot: G(MAN, EARTH | VAN | ITEM | LAID | STEP), ramp: G(STEP, MAN), raft: G(EARTH, 0xffff & ~EARTH) }
 
 export async function createSim(R, emit = () => {}) {
   await R.init(); const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = DT; const events = [], say = (n, ...a) => emit(n, a)
@@ -35,27 +36,29 @@ export async function createSim(R, emit = () => {}) {
   const van = createVan({ R, world, group, say }), { people, step: walk, carry } = createFolk({ R, world, van, group, say, things }), winch = createWinches({ R, world, van, group, say, people, things })
   for (const m of people) m.letGo = v => m.hook && winch.loose(m.hook, v)
 
-  // Two places for planks over the hole in the bridge: right under the wheels
-  const LAY = [-1, 1].map(a => { const { side, top, yaw } = W.BRIDGE; return { ...side(0, a), y: top + .05, yaw, by: null } })
+  // Two places for planks over the hole in each bridge: right under the wheels
+  const LAY = [W.BRIDGE, W.SPAN].flatMap(({ side, top, yaw }) => [-1, 1].map(a => ({ ...side(0, a), y: top + .05, yaw, by: null })))
   things.settle = t => { const p = t.body.translation(); let best = null, far = 1.9; for (const s of LAY) if (!s.by) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < far && Math.abs(p.y - s.y) < 2) { far = d; best = s } } if (best) lay(t, best) }
   function lay(t, s) { t.laid = s; s.by = t; t.body.setBodyType(R.RigidBodyType.Fixed, true); t.body.setTranslation(s, true); t.body.setRotation(yawQ(s.yaw), true); t.shape.setCollisionGroups(group.laid); say('laid', t.i) }
   function free(t) { if (!t.laid) return; t.laid.by = null; t.laid = null; t.body.setBodyType(R.RigidBodyType.Dynamic, true); t.shape.setCollisionGroups(group.item) }
 
   const s = { van, people, things, winch, world, LAY, hammer: 0, stop: 0, along: 0, clock: 0, done: 0, tip: 0, lost: 0, time: 0 }
-  const beasts = s.beasts = createBeasts({ R, world, van, group, say, people, things, state: s })
+  const beasts = s.beasts = createBeasts({ R, world, van, group, say, people, things, state: s }), works = s.works = createWorks({ R, world, van, group, say, people, things, state: s })
   van.onShed = i => { const t = things.find(t => t.d.part === i), b = t.body, side = i ? { x: 0, y: 1.05, z: 3.5 } : { x: 1.5, y: 1, z: DOOR.z }, q = van.body.rotation(); t.gone = false; b.setEnabled(true); b.setTranslation(van.at(side), true); b.setRotation(i ? q : mul(q, yawQ(Math.PI / 2)), true); b.setLinvel(add(van.drift(van.at(side)), rot(q, i ? { x: 0, y: 1.5, z: 3.5 } : { x: 3.2, y: 1.5, z: 0 })), true); b.setAngvel({ x: 1, y: .6, z: 1.4 }, true) }
   const turnAt = r => yawQ(Math.atan2(-r.dx, -r.dz))
   function vanAt(k) { const r = W.at(W.STOPS[k].s), n = W.normal(r.x, r.z, 2), a = Math.atan2(-r.dx, -r.dz), q = yawQ(a), side = rot(q, { x: 1, y: 0, z: 0 }), f = unit({ x: -r.dx, y: -(n.x * -r.dx + n.z * -r.dz) / n.y, z: -r.dz }), pitch = Math.asin(clamp(-f.y, -1, 1)); return { p: { x: r.x, y: W.height(r.x, r.z) + 1.05, z: r.z }, q: mul(q, spin({ x: 1, y: 0, z: 0 }, pitch)), side } }
   function put(t) {                                                         // to where it belongs at the very beginning
-    const d = t.d, b = t.body; free(t); if (t.by) t.by.item = null; t.by = null; t.gone = t.aboard = false; t.cook = 0; b.enableCcd(t.mass < 1); t.shape.setCollisionGroups(group.item); b.setEnabled(true); b.setGravityScale(1, true); b.setLinvel(ZERO, true); b.setAngvel(ZERO, true); if (d.part !== undefined) { t.gone = true; b.setEnabled(false); return }
+    const d = t.d, b = t.body; free(t); if (t.by) t.by.item = null; t.by = null; t.gone = t.aboard = false; t.cook = 0; b.enableCcd(t.mass < 1); t.shape.setCollisionGroups(group.item); b.setEnabled(true); b.setGravityScale(1, true); b.setLinvel(ZERO, true); b.setAngvel(ZERO, true); if (d.part !== undefined) { t.gone = true; b.setEnabled(false); return } t.held = d.wait !== undefined; if (t.held || b.isFixed()) b.setBodyType(t.held ? R.RigidBodyType.Fixed : R.RigidBodyType.Dynamic, true)
     if (d.in) { b.setTranslation(van.at({ x: d.in[0], y: d.in[1] + .02, z: d.in[2] }), true); b.setRotation(d.turn ? mul(van.body.rotation(), yawQ(d.turn)) : van.body.rotation(), true); return }
-    const P = W.PLACE, where = d.loose ? [P[d.road] + d.f, d.a] : d.road === 'fall' ? [P.fall + d.f, d.a] : d.road === 'log' ? [P.log, 0] : d.road === 'pile' ? [P.gap - 17, -2.5 + d.n * .5] : d.road === 'camp' ? [d.f, d.a] : d.road === 'gap' ? [P.gap - 12, d.a] : [P.bank - 7, d.a], c = W.beside(...where), r = W.at(where[0]), a = Math.atan2(-r.dx, -r.dz)
+    const P = W.PLACE, where = d.loose || d.yaw !== undefined || d.road === 'hole' || d.road === 'span' ? [P[d.road] + d.f, d.a] : d.road === 'fall' ? [P.fall + d.f, d.a] : d.road === 'log' ? [P.log, 0] : d.road === 'pile' ? [P.gap - 17, -2.5 + d.n * .5] : d.road === 'camp' ? [d.f, d.a] : d.road === 'gap' ? [P.gap - 12, d.a] : [P.bank - 7, d.a], c = W.beside(...where), r = W.at(where[0]), a = Math.atan2(-r.dx, -r.dz)
     const h = Math.max(...[-2, 0, 2].map(k => { const q = W.beside(where[0] + (d.type === 'plank' ? k : 0), where[1] + (d.type === 'log' ? k : 0)); return W.height(q.x, q.z) })), top = (t.kind.shape === 'box' ? t.kind.size[1] : t.kind.size[0]) + (d.up || 0)
-    b.setTranslation({ x: c.x, y: h + top + .12, z: c.z }, true); b.setRotation(d.road === 'fall' || d.loose ? mul(yawQ(t.i * 1.9), spin({ x: 1, y: 0, z: 0 }, t.i * .7 % 1)) : d.type === 'log' ? mul(yawQ(a + .12), spin({ x: 0, y: 0, z: 1 }, Math.PI / 2)) : yawQ(a + (t.i * 1.7 % 1 - .5) * .3), true)
+    b.setTranslation({ x: c.x, y: h + top + .12, z: c.z }, true); b.setRotation(d.yaw !== undefined ? yawQ(a + d.yaw) : d.road === 'fall' || d.loose ? mul(yawQ(t.i * 1.9), spin({ x: 1, y: 0, z: 0 }, t.i * .7 % 1)) : d.type === 'log' ? mul(yawQ(a + .12), spin({ x: 0, y: 0, z: 1 }, Math.PI / 2)) : yawQ(a + (t.i * 1.7 % 1 - .5) * .3), true)
   }
+  // The trip goes on where it stopped the last time
+  s.resume = (k, clock) => { k = clamp(k | 0, 0, W.STOPS.length - 2); s.stop = k; s.along = W.STOPS[k].s; s.clock = +clock || 0; toStop(k); say('resume', k) }
   function toStop(k) {
     const { p, q } = vanAt(k), old = van.body.rotation(), from = van.body.translation(), kept = things.filter(t => !t.gone && !t.laid && !t.by && van.inside(t.body.translation())).map(t => [t, back(old, sub(t.body.translation(), from)), mul(inv(old), t.body.rotation())])
-    for (const w of winch.list) winch.stow(w); van.place(p, q); van.hand = true; van.on = van.fuel > 0; van.turns = van.on ? 900 : 0; van.gear = 0; van.heat = 0; van.slam(); van.hp = Math.max(van.hp, .4); van.engine = Math.max(van.engine, .5); s.lost = 0; s.tip = 0
+    for (const w of winch.list) winch.stow(w); works.reset(W.STOPS[k].s); van.place(p, q); van.hand = true; van.on = van.fuel > 0; van.turns = van.on ? 900 : 0; van.gear = 0; van.heat = 0; van.slam(); van.hp = Math.max(van.hp, .4); van.engine = Math.max(van.engine, .5); s.lost = 0; s.tip = 0
     for (const [t, at, r] of kept) { t.body.setTranslation(van.at(at), true); t.body.setRotation(mul(q, r), true); t.body.setLinvel(ZERO, true); t.body.setAngvel(ZERO, true) }
     for (const m of people) if (m.used) home(m)
     // Parts that lie far behind have been picked up by somebody kind
@@ -91,7 +94,7 @@ export async function createSim(R, emit = () => {}) {
     // The key: held until the engine catches. A tired engine wants longer
     engine(m, on = 1) { if (!on) { s.crank = 0; return } if (van.on) { van.on = false; return say('off') } if (m.auto) van.gear = 0; s.crank = .55 + Math.random() * .4 + (1 - van.engine) * 1.3; s.starter = m; say('crank') },
     gear(m, n, foot) { if (m.seat !== SEATS[0]) return; if (foot >= .45) van.clutch = m.clutch = 1; van.shift(n) }, tape(m) { s.tape = ((s.tape || 0) + 1) % 4; say('tape', s.tape) },
-    horn(m, on) { van.horn = !!on }, jump(m) { if (m.seat) m.up(); else m.jump = .15 }, emote(m, n) { m.emote = clamp(n | 0, 0, 9); m.emoteT = 2.6; say('emote', m.i, m.emote) },
+    horn(m, on) { van.horn = !!on }, haul(m, on) { m.haul = on && !m.item && !m.hook ? works.reach(m) : 0 }, jump(m) { m.haul = 0; if (m.seat) m.up(); else m.jump = .15 }, emote(m, n) { m.emote = clamp(n | 0, 0, 9); m.emoteT = 2.6; say('emote', m.i, m.emote) },
     push(m) { for (const o of people) if (o !== m && o.used && !o.seat && !o.out) { const d = sub(o.body.translation(), m.body.translation()); if (len(d) < 1.7 && dot(unit(d), aim(m.yaw, 0)) > .5) { o.body.applyImpulse(add(scale(aim(m.yaw, 0), 300), UP, 130), true); if (o.down <= 0) o.fall(); say('push', m.i, o.i); return } } say('push', m.i, -1) },
     // What is in the hand does its work: food heals, scrap and the hammer mend the body, oil the engine, a can fills the tank, a wheel replaces a broken one
     use(m, n) {
@@ -108,7 +111,7 @@ export async function createSim(R, emit = () => {}) {
     },
     revive(m, n) { const o = people[n]; if (o?.out && dist(o.body.translation(), m.eye()) < 2.8) { o.help = (o.help || 0) + 1; if (o.help > 5) { o.help = 0; o.out = 0; o.hp = .35; o.rise(); say('revive', o.i) } else say('pat', m.i) } },
     back() { toStop(s.stop); say('back', s.stop) },
-    again() { s.stop = 0; s.along = 0; s.done = 0; s.clock = 0; van.hp = van.engine = van.fuel = 1; van.restore(0); van.restore(1); van.dark = van.wipe = van.lamp = van.stove = false; van.setHatch(false); van.tyres = [1, 1, 1, 1]; toStop(0); things.forEach(put); say('again') }
+    again() { s.stop = 0; s.along = 0; s.done = 0; s.clock = 0; van.hp = van.engine = van.fuel = 1; van.restore(0); van.restore(1); van.dark = van.wipe = van.lamp = van.stove = false; van.setHatch(false); van.tyres = [1, 1, 1, 1]; works.again(); toStop(0); things.forEach(put); say('again') }
   }
   s.act = (i, name, a = []) => { const m = people[i]; if (m?.used && Object.hasOwn(acts, name)) acts[name](m, ...a) }
   s.join = (i, look = i) => { const m = people[i]; m.used = true; m.look = look; m.hp = 1; m.out = 0; m.body.setEnabled(true); m.up(); if (s.time < 5 && s.stop === 0) { const p = W.beside(7 + i * 1.2, 2.9 + i % 2 * .9); m.to({ x: p.x, y: W.height(p.x, p.z) + 1, z: p.z }); m.yaw = .9 } else home(m); say('join', i) }
@@ -134,11 +137,11 @@ export async function createSim(R, emit = () => {}) {
 
   s.step = () => {
     s.time += DT; if (!s.done) s.clock += DT; const driver = people.find(m => m.used && m.seat === SEATS[0]); if (s.crank > 0) { if (s.starter !== driver) s.crank = 0; else if ((s.crank -= DT) <= 0) { s.crank = 0; if (van.engine > .02 && van.fuel > 0 && van.wet < .5) van.ignite(); else say('nostart') } } const blocked = people.some(m => { if (!m.used || m.seat || van.latch) return false; const c = van.local(m.body.translation()); return c.x > .75 && c.x < 1.5 && Math.abs(c.z - DOOR.z) < .55 && c.y < 1.7 && c.y > -.4 }); van.step(DT, driver ? { steer: driver.x, gas: -driver.y, driver: true, clutch: driver.clutch, auto: driver.auto, blocked } : { steer: 0, gas: 0, blocked }); if (!driver) van.horn = false
-    for (const m of people) if (m.used) { walk(m, DT); carry(m, DT) } winch.step(DT); beasts.step(DT)
+    for (const m of people) if (m.used) { walk(m, DT); carry(m, DT) } winch.step(DT); works.step(DT); beasts.step(DT)
     // A patty on the lit stove fries
     if (van.stove) for (const t of things) if (t.type === 'meat' && !t.gone) { const c = van.local(t.body.translation()), was = t.cook; if (Math.abs(c.x - STOVE.x) < .27 && Math.abs(c.z - STOVE.z) < .29 && c.y > .84 && c.y < 1.25) { t.cook += DT; if (was <= COOKED && t.cook > COOKED) say('cooked', t.i) } }
     // The log is wood: it swims. Whatever falls out of the world comes back
-    for (const t of things) { if (t.gone || t.laid) continue; const b = t.body, p = b.translation(); if (p.y < W.WATER - .1 && !van.inside(p)) { const v = b.linvel(), f = W.flow(p.x, p.z), k = Math.min(1, DT * 3), light = t.type === 'hammer' || t.type === 'scrap' ? .3 : 1.25; b.applyImpulse({ x: (f.x - v.x) * k * t.mass, y: (9.81 * light * clamp(W.WATER - p.y, 0, .5) / .5 * DT - v.y * k) * t.mass, z: (f.z - v.z) * k * t.mass }, true) } if (t.kind.along && !t.by && p.y < 14 && Math.abs(W.along(p.x, p.z) - W.PLACE.gap) < 30) { t.back += DT; if (t.back > 2.5) { t.back = 0; put(t); say('pile') } } if (p.y < W.height(p.x, p.z) - 1.5) { b.setTranslation({ x: p.x, y: W.height(p.x, p.z) + .5, z: p.z }, true); b.setLinvel(ZERO, true) } }
+    for (const t of things) { if (t.gone || t.laid) continue; const b = t.body, p = b.translation(); if (p.y < W.WATER - .1 && !van.inside(p)) { const v = b.linvel(), f = W.flow(p.x, p.z), k = Math.min(1, DT * 3), light = t.type === 'hammer' || t.type === 'scrap' ? .3 : 1.25; b.applyImpulse({ x: (f.x - v.x) * k * t.mass, y: (9.81 * light * clamp(W.WATER - p.y, 0, .5) / .5 * DT - v.y * k) * t.mass, z: (f.z - v.z) * k * t.mass }, true) } if (t.kind.along && !t.by && p.y < (t.d.road === 'span' ? 40 : 14) && Math.hypot(p.x - (t.d.road === 'span' ? W.SPAN : W.BRIDGE).r.x, p.z - (t.d.road === 'span' ? W.SPAN : W.BRIDGE).r.z) < 60) { t.back += DT; if (t.back > 2.5) { t.back = 0; put(t); say('pile') } } if (p.y < W.height(p.x, p.z) - 1.5) { b.setTranslation({ x: p.x, y: W.height(p.x, p.z) + .5, z: p.z }, true); b.setLinvel(ZERO, true) } }
     world.step(); van.settle(); keepIn()
     // People who are out: a friend helps, or after a while one wakes up in the van
     for (const m of people) if (m.used) { const p = m.body.translation(); if (m.out > (people.filter(o => o.used).length > 1 ? 25 : 5)) { home(m); say('home', m.i) } if (!m.seat && !m.out && !van.inside(p) && W.WATER - p.y > 3) { home(m); say('home', m.i) } if (m.hp < 1 - m.wound && !m.out && !m.poison) m.hp = Math.min(1 - m.wound, m.hp + DT * .012) }
@@ -155,9 +158,9 @@ export async function createSim(R, emit = () => {}) {
     winch.list.forEach((w, i) => { const h = winch.place(w); set(V.winch + i * WINCH, w.state, h.x, h.y, h.z, w.len, w.pull / 40000, w.motor, w.who ? w.who.i : w.to?.man ? 10 + w.to.man.i : -1) })
     set(V.body, van.hp, van.engine, ...van.tyres, van.fuel, s.stop, s.along); F[V.gear] = van.gear; F[V.clutch] = van.clutch; F[V.heat] = van.heat; F[V.broke] = (van.lost[0] ? 1 : 0) | (van.lost[1] ? 2 : 0) | (van.dark ? 4 : 0); F[V.tape] = s.tape || 0; F[V.crank] = s.crank > 0 ? 1 : 0; F[V.leaf] = van.leaf / 1.9; F[V.lid] = van.lid; F[V.small] = (van.wipe ? SMALL.wipe : 0) | (van.lamp ? SMALL.lamp : 0) | (van.stove ? SMALL.stove : 0); F[V.grime] = van.grime; F[V.done] = s.done; F[V.clock] = s.clock; F[V.wet] = van.deep || 0
     for (const m of people) { const o = manAt(m.i); F[o] = m.used ? 1 : 0; if (!m.used) continue; const c = m.seat ? van.at({ x: m.seat.x, y: .92, z: m.seat.z }) : m.body.translation()
-      set(o + 1, c.x, c.y, c.z, m.yaw, m.pitch, (m.ground ? BIT.ground : 0) | (m.down > 0 ? BIT.down : 0) | (m.on === b ? BIT.van : 0) | (m.out ? BIT.out : 0) | (m.wet ? BIT.wet : 0), m.seat ? SEATS.indexOf(m.seat) : -1, m.speed, m.item ? m.item.i : -1, m.hp, m.emote, m.far, m.pace % 1000, m.hook ? m.hook.i : -1, m.look, m.down, m.talk, m.wound, (m.poison > 0 ? 1 : 0) | (m.drunk > 0 ? 2 : 0) | (m.smoke > 0 ? 4 : 0) | (m.grab ? 8 : 0)) }
+      set(o + 1, c.x, c.y, c.z, m.yaw, m.pitch, (m.ground ? BIT.ground : 0) | (m.down > 0 ? BIT.down : 0) | (m.on === b ? BIT.van : 0) | (m.out ? BIT.out : 0) | (m.wet ? BIT.wet : 0), m.seat ? SEATS.indexOf(m.seat) : -1, m.speed, m.item ? m.item.i : -1, m.hp, m.emote, m.far, m.pace % 1000, m.hook ? m.hook.i : -1, m.look, m.down, m.talk, m.wound, (m.poison > 0 ? 1 : 0) | (m.drunk > 0 ? 2 : 0) | (m.smoke > 0 ? 4 : 0) | (m.grab ? 8 : 0) | (m.haul ? 16 : 0)) }
     for (const t of things) { const o = thingAt(t.i); F[o] = t.gone ? 0 : t.laid ? 2 : t.cook > COOKED ? 3 : 1; const c = t.body.translation(), r = t.body.rotation(); set(o + 1, c.x, c.y, c.z, r.x, r.y, r.z, r.w) }
-    beasts.fill(F, beastAt(0)); return F
+    works.fill(F); beasts.fill(F, beastAt(0)); return F
   }
   return s
 }

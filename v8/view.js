@@ -8,18 +8,21 @@ import { createThing, createHook, createRope, createScenery } from './stuff.js'
 import { canvas } from './shapes.js'
 import { createTown } from './town.js'
 import { createPlaces } from './places.js'
+import { createNorth } from './north.js'
 import { createBeast, poseBeast } from './beastmodels.js'
 
 const EYE = .6, LEG = .92, { clamp } = W, wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+// Where the rope of the ferry hangs
+const ROPE = W.RAFT.x + W.RAFT.rope - .4, ropeY = z => { const a = W.RAFT.near + W.RAFT.hz + 2, b = W.RAFT.far - W.RAFT.hz - 2, u = (z - b) / (a - b); return W.RAFT.top + 1.06 - 4 * u * (1 - u) * .28 }
 export function createView(stage, phone) {
-  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene), places = createPlaces(scene, phone); scene.add(camper.van)
-  const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r, grip: new T.Vector3() } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
+  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene), places = createPlaces(scene, phone), north = createNorth(scene); scene.add(camper.van)
+  const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type, d.look); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r, grip: new T.Vector3() } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
   // The own arms: before the eye, or on the steering wheel
   let arms = null, look = -1; const own = new T.Group(), sh = [new T.Vector3(), new T.Vector3()], to = new T.Vector3(); scene.add(own)
   // The rear wall that has come off: the same pieces, laid round their middle
   function rear() { const g = new T.Group(), m = camper.back.clone(); m.position.set(0, -1, -3.03); g.add(m); return g }
   const vq = new T.Quaternion(), vp = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = new T.Vector3(), b = new T.Vector3(), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0), lean = new T.Quaternion(), flat = new T.Quaternion(); let puff = 0, tipsy = 0, bobY = null, roll = 0, shake = 0, lastSpeed = 0, out = 0
-  const v = { drop: [0, 0, 0, 0], spin: [0, 0, 0, 0], tyre: [1, 1, 1, 1], lean: 0 }, api = { camper, own: () => arms, heading: 0, shake: k => { shake = Math.min(1, shake + k) }, fx, folk, zoo }
+  const v = { drop: [0, 0, 0, 0], spin: [0, 0, 0, 0], tyre: [1, 1, 1, 1], lean: 0 }, api = { camper, own: () => arms, heading: 0, shake: k => { shake = Math.min(1, shake + k) }, fx, folk, zoo, north }
 
   api.draw = (F, mine, me, dt, t) => {
     vp.set(F[1], F[2], F[3]); vq.set(F[4], F[5], F[6], F[7]).normalize(); camper.van.position.copy(vp); camper.van.quaternion.copy(vq); a.set(0, 0, -1).applyQuaternion(vq); api.heading = Math.atan2(-a.x, -a.z); const fl = F[V.flags]
@@ -47,7 +50,7 @@ export function createView(stage, phone) {
       const st = F[p + M.seat], fg = F[p + M.flags], it = F[p + M.item], hk = F[p + M.hook], lie = fg & (BIT.down | BIT.out)
       if (st >= 0) { const s = SEATS[st]; m.g.position.copy(a.set(s.x, .08, s.z).applyMatrix4(camper.van.matrixWorld)); m.g.quaternion.copy(vq).multiply(q.setFromAxisAngle(up, clamp(wrap(F[p + 4] - api.heading - s.yaw), -.6, .6) + s.yaw)) }
       else { m.g.position.set(F[p + 1], F[p + 2] - LEG, F[p + 3]); m.g.quaternion.setFromAxisAngle(up, F[p + 4]); if (lie) { m.g.position.y += .55; m.g.quaternion.multiply(q.setFromAxisAngle(a.set(1, 0, 0), -1.5)) } }
-      m.g.updateMatrixWorld(true); let hold = null, wide = .16; if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[u + 1], F[u + 2], F[u + 3]); m.g.worldToLocal(hold); wide = Math.min(.36, k.size[0] + .05); if (k.along) hold.z = Math.max(hold.z, -.75) } else if (hk >= 0) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[V.winch + hk * WINCH + 1], F[V.winch + hk * WINCH + 2], F[V.winch + hk * WINCH + 3]); m.g.worldToLocal(hold); wide = .07 }
+      m.g.updateMatrixWorld(true); let hold = null, wide = .16; if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[u + 1], F[u + 2], F[u + 3]); m.g.worldToLocal(hold); wide = Math.min(.36, k.size[0] + .05); if (k.along) hold.z = Math.max(hold.z, -.75) } else if (hk >= 0) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[V.winch + hk * WINCH + 1], F[V.winch + hk * WINCH + 2], F[V.winch + hk * WINCH + 3]); m.g.worldToLocal(hold); wide = .07 } else if (F[p + M.state] & 16) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(ROPE, W.RAFT.top + .95, F[p + 3] + Math.sin(t * 2.6) * .22); m.g.worldToLocal(hold); if (hold.length() > 1) hold.setLength(1); wide = .08 }
       const lit = F[p + M.state] & 4; if (lit && !m.cig) { m.cig = cigarette(); m.parts.head.add(m.cig) } if (m.cig) m.cig.visible = !!lit; if (hold && hold.length() > 2.4) hold = null; posePerson(m, { pitch: clamp(F[p + 5], -.8, .8), speed: F[p + M.speed], pace: F[p + M.pace], seat: st === 0 ? 1 : st > 0 ? 2 : 0, ground: fg & BIT.ground, down: lie, out: lie, emote: F[p + M.emote], hold, wide, t }, dt)
     }
 
@@ -58,17 +61,18 @@ export function createView(stage, phone) {
 
     // ---- The own hands
     if (look !== F[o + M.look]) { look = F[o + M.look]; if (arms) own.clear(); arms = createArms(lookOf(look)); for (const A of arms) own.add(A.root) }
-    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = mine >= 0 && !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0)
+    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = mine >= 0 && !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0 || F[o + M.state] & 16)
     if (own.visible) {
       if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * RIM, Math.sin(f) * RIM, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
       else {
         own.position.copy(eye.position); own.quaternion.copy(eye.quaternion); own.updateMatrixWorld(true); arms.forEach((A, i) => { const s = i ? 1 : -1; sh[i].set(s * .27, -.42, .12); A.root.visible = true
           if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; to.set(F[u + 1], F[u + 2], F[u + 3]); own.worldToLocal(to); if (k.along) to.z = Math.max(to.z, -.62); to.x += s * Math.min(.38, k.size[0] + .045); to.y -= .02; to.z += .04; if (to.length() > 1.25) to.setLength(1.25) }
           else if (hk >= 0) { if (!i) { A.root.visible = false; return } to.copy(hooks[hk].grip); own.worldToLocal(to); to.y += .03; to.z += .03 }
+          else if (F[o + M.state] & 16) { const u = (t * .62 + i * .5) % 1, fz = -Math.cos(2 * Math.atan2(eye.quaternion.y, eye.quaternion.w)) < 0 ? -1 : 1, z = eye.position.z + fz * (.72 + i * .2 + Math.cos(u * 6.283) * .2); to.set(ROPE, ropeY(z) + Math.max(0, Math.sin(u * 6.283)) * .07, z); own.worldToLocal(to); if (to.length() > .78) to.setLength(.78) }
           else if (em === 1) { if (!i) { A.root.visible = false; return } to.set(.34 + Math.sin(t * 11) * .1, .02, -.5) } else if (em === 2 || em === 4) { if (!i) { A.root.visible = false; return } to.set(.14, -.1, -.6 - (em === 4 ? .1 : 0)) } else to.set(s * (.3 + Math.sin(t * 9) * .05), em === 3 ? .08 : -.1 + Math.sin(t * 8) * .1 * s, -.5)
           A.reach(sh[i], to, it >= 0 ? .5 : 0, em === 1 ? .9 : 0) }) }
     }
-    decor.step(t); town.step(eye.position, t); places.step(eye, t, stage.r.domElement.height); fx.step(F, camper.van, dt, eye)
+    decor.step(t); town.step(eye.position, t); places.step(eye, t, stage.r.domElement.height); north.step(F, eye, t); fx.step(F, camper.van, dt, eye)
   }
   api.flash = (p, on) => town.flash(p, on)
   // The own hero beside the camper while the menu is open

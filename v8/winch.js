@@ -22,7 +22,8 @@ export function createWinches({ R, world, van, group, say, people, things }) {
     for (const t of W.TREES) { const dx = p.x - t.x, dz = p.z - t.z, l = Math.hypot(dx, dz); if (l < reach + 1 && p.y > t.y - .5 && p.y < t.y + t.h * .5) see({ x: t.x + dx / (l || 1) * t.r, y: clamp(p.y, t.y + .5, t.y + 1.6), z: t.z + dz / (l || 1) * t.r }, l - t.r, { kind: 'tree' }) }
     for (const t of W.POSTS) { const l = Math.hypot(p.x - t.x, p.z - t.z); if (Math.abs(p.y - t.y) < 2.5) see({ x: t.x, y: t.y + .8, z: t.z }, l, { kind: 'post' }) }
     for (const t of W.ROCKS) if (t.r > .75) { const l = dist(p, t); if (l < reach + t.r) see(add(t, unit(sub(p, t)), t.r * .82), l - t.r, { kind: 'rock' }) }
-    for (const t of things) if (t.kind.heavy && !t.gone) { const m = back(t.body.rotation(), sub(p, t.body.translation())), y = clamp(m.y, -t.half, t.half), q = add(t.body.translation(), rot(t.body.rotation(), { x: 0, y, z: 0 })); see(q, dist(p, q) - t.rad, { kind: t.type === 'log' ? 'log' : 'rock', body: t.body, thing: t }) }
+    for (const t of things) if (t.kind.shape === 'box' && t.kind.heavy && !t.gone) { const s = t.kind.size, m = back(t.body.rotation(), sub(p, t.body.translation())), q = add(t.body.translation(), rot(t.body.rotation(), { x: clamp(m.x, -s[0], s[0]), y: clamp(m.y, -s[1], s[1]), z: clamp(m.z, -s[2], s[2]) })); see(q, dist(p, q), { kind: 'car', body: t.body, thing: t }) }
+      else if (t.kind.heavy && !t.gone) { const m = back(t.body.rotation(), sub(p, t.body.translation())), y = clamp(m.y, -t.half, t.half), q = add(t.body.translation(), rot(t.body.rotation(), { x: 0, y, z: 0 })); see(q, dist(p, q) - t.rad, { kind: t.type === 'log' ? 'log' : 'rock', body: t.body, thing: t }) }
     for (const m of people) if (m.used && m !== skip && !m.seat) { const q = m.body.translation(); see(q, dist(p, q) - .1, { kind: 'man', body: m.body, man: m }) }
     return best
   }

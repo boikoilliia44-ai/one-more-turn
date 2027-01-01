@@ -9,7 +9,7 @@ export function createBeasts({ R, world, van, group, say, people, things, state 
     const s = P[d.road] + d.f, c = W.beside(s, d.a), b = { i, d, type: d.type, s, home: { x: c.x, y: W.height(c.x, c.z), z: c.z }, x: c.x, y: W.height(c.x, c.z), z: c.z, yaw: i * 2.1, state: CALM, t: 0, pace: 0, calm: 0, hits: 0, fear: 0, on: false, goal: null, who: null, wait: rnd(1, 5), blows: 0, trees: [], look: 0, up: 0, v: 0 }
     if (d.type === 'moose') { b.body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(b.x, b.y + 1.25, b.z)); world.createCollider(R.ColliderDesc.cuboid(.42, .55, 1.05).setFriction(.3).setCollisionGroups(group.earth), b.body) } return b
   })
-  const wolves = list.filter(b => b.type === 'wolf'), pack = { next: 4, howl: 6 }, aboard = m => m.seat || van.inside(m.body.translation()), lookout = m => { const p = m.body.translation(), t = W.SITES.tower; return p.y > t.y + 6 && Math.hypot(p.x - t.x, p.z - t.z) < 4 }, prey = m => m.used && !m.out && !m.grab && !aboard(m) && !lookout(m), at = m => m.seat ? m.eye() : m.body.translation()
+  const packs = {}, packOf = b => packs[b.d.road] ||= { next: 4, howl: 6, all: list.filter(o => o.type === 'wolf' && o.d.road === b.d.road) }, aboard = m => m.seat || van.inside(m.body.translation()), lookout = m => { const p = m.body.translation(), t = W.SITES.tower; return p.y > t.y + 6 && Math.hypot(p.x - t.x, p.z - t.z) < 4 }, prey = m => m.used && !m.out && !m.grab && !aboard(m) && !lookout(m), at = m => m.seat ? m.eye() : m.body.translation()
   const go = (b, st, t = 0) => { b.state = st; b.t = t; b.did = false }, nearest = (b, far, ok = prey) => { let best = null; for (const m of people) if (ok(m)) { const d = flat(b, at(m)); if (d < far) { far = d; best = m } } return best ? { m: best, d: far } : null }
   // The body of the camper from above: how far a point is outside it, and the way out
   const hull = (p, r = 0) => { const l = back(van.body.rotation(), sub({ x: p.x, y: van.body.translation().y + .8, z: p.z }, van.body.translation())), dx = Math.abs(l.x) - 1.15 - r, dz = Math.abs(l.z) - 3.1 - r; return { l, out: Math.max(dx, dz), side: dx > dz ? { x: Math.sign(l.x) || 1, y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(l.z) || 1 } } }
@@ -62,6 +62,7 @@ export function createBeasts({ R, world, van, group, say, people, things, state 
     },
     // Three of them, at night. They wait in a ring and jump one after another. Light, horn and stones keep them off
     wolf(b, dt) {
+      const pack = packOf(b), wolves = pack.all
       if (struck(b, .7, .5)) { say('yelp', b.i); return go(b, FLEE) } if (horn(b) && b.state !== FLEE) { b.fear += dt; if (b.fear > .5) { b.fear = 0; say('yelp', b.i); return go(b, FLEE) } }
       const vp = van.body.translation(), n = nearest(b, 42), f = rot(van.body.rotation(), { x: 0, y: 0, z: -1 }), d = sub(b, vp), lit = van.lights && !van.dark && van.on && len(d) < 26 && dot(unit(d), f) > .8; if (Math.abs(van.speed) > 4.5 && hull(b).out < .5) { say('yelp', b.i); return go(b, FLEE) }
       if (b.state === FLEE) { away(b, dt, 6.2); if (b.t > 11) go(b, CALM); return } if (lit) { b.state = CALM; return away(b, dt, 4.6) }
@@ -80,7 +81,7 @@ export function createBeasts({ R, world, van, group, say, people, things, state 
   return { list, step(dt) {
     const p = van.body.translation(); for (const b of list) {
       const near = flat(b.home, p) < 95 || people.some(m => m.used && flat(b.home, at(m)) < 70); if (!near) { if (b.on) { b.on = false; if (b.who?.grab === b) b.who.grab = null; Object.assign(b, { x: b.home.x, z: b.home.z, y: b.home.y + (b.type === 'eagle' ? 15 : 0), state: CALM, t: 0, v: 0, calm: 0, wait2: 0 }) } continue }
-      if (b.type === 'wolf' && state.along < P.dry + 40) continue; b.on = true; b.t += dt; minds[b.type](b, dt)
+      if (b.type === 'wolf' && b.d.road === 'dry' && state.along < P.dry + 40) continue; b.on = true; b.t += dt; minds[b.type](b, dt)
     }
   }, fill(F, o) { for (const b of list) { const k = o + b.i * 8; F[k] = b.on ? KIND.indexOf(b.type) + 1 : 0; F[k + 1] = b.x; F[k + 2] = b.y; F[k + 3] = b.z; F[k + 4] = b.yaw; F[k + 5] = b.state; F[k + 6] = b.pace % 1000; F[k + 7] = b.t } } }
 }

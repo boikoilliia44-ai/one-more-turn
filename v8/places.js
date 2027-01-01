@@ -160,10 +160,11 @@ function air(scene, phone) {
         vec3 w = uEye + (fract(s + drift / box - uEye / box) - .5) * box; vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; float l = -v.z, near = smoothstep(.5, 2., l) * smoothstep(13., 9., l);
         float glow = fly * pow(max(0., sin(uNow * 1.7 + s.x * 90.)), 4.); gl_PointSize = uSize * (snow > .5 ? 26. + 22. * s.y : fly > .5 ? 58. : 12.) / max(l, .4); vC = snow > .5 ? vec4(.95, .97, 1., .85 * near) : fly > .5 ? vec4(1., .92, .35, glow * near) : vec4(1., .93, .72, uDust * near * .5); }`,
     fragmentShader: 'varying vec4 vC; void main() { float d = length(gl_PointCoord - .5) * 2., a = smoothstep(1., .1, d); if (a * vC.a < .01) discard; gl_FragColor = vec4(vC.rgb, a * vC.a);\n#include <colorspace_fragment>\n}' })); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); let cold = 0, fly = 0, dust = 0
-  return (eye, h) => { const e = eye.position, a = W.snowy(e.x, e.z, Math.max(20, e.y)), bog = W.swampy(e.x, e.z); cold += (a * .95 - cold) * .02; fly += (clamp(NOW.k - 1.4, 0, 1) * (1 - a) + bog * .35 - fly) * .03; dust += (clamp(1 - NOW.k, 0, 1) * (1 - a) * .5 - dust) * .03; U.uSnow.value = cold; U.uFly.value = fly; U.uDust.value = dust; U.uSize.value = h / 700; U.uEye.value.copy(e) }
+  return (eye, h) => { const e = eye.position, a = W.snowy(e.x, e.z, Math.max(20, e.y)), bog = W.swampy(e.x, e.z); cold += (a * .95 - cold) * .02; fly += (NOW.dark * (1 - a) + bog * .35 - fly) * .03; dust += (Math.max(clamp(1 - NOW.k, 0, 1), clamp(NOW.k - 4.5, 0, 1)) * (1 - a) * .5 - dust) * .03; U.uSnow.value = cold; U.uFly.value = fly; U.uDust.value = dust; U.uSize.value = h / 700; U.uEye.value.copy(e) }
 }
 
+export { grain, deck, stand, beam }
 export function createPlaces(scene, phone) {
   hut(scene); pond(scene); pier(scene); barn(scene); tower(scene); mill(scene); line(scene); const water = falls(scene), around = air(scene, phone), warm = new T.Color('#ffc46a').multiplyScalar(1.2), day = new T.Color('#33424a')
-  return { step(eye, t, h) { barn.fan.rotation.z = t * .9 + Math.sin(t * .23) * 1.4; barn.head.rotation.y = .6 + Math.sin(t * .11) * .25; const light = clamp(NOW.power / 4, .05, 1); water(t, light); around(eye, h); pier.boat.position.y = -.42 + Math.sin(t * 1.1) * .035; pier.boat.rotation.z = Math.sin(t * .8) * .03; mill.pane.color.copy(day).lerp(warm, clamp(NOW.k - .8, 0, 1)) } }
+  return { step(eye, t, h) { barn.fan.rotation.z = t * .9 + Math.sin(t * .23) * 1.4; barn.head.rotation.y = .6 + Math.sin(t * .11) * .25; const light = clamp(NOW.power / 4, .05, 1); water(t, light); around(eye, h); pier.boat.position.y = -.42 + Math.sin(t * 1.1) * .035; pier.boat.rotation.z = Math.sin(t * .8) * .03; mill.pane.color.copy(day).lerp(warm, NOW.dark) } }
 }

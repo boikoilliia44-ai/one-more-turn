@@ -8,7 +8,7 @@ import { boulder } from './land.js'
 
 const C = { wood: '#a9743f', pale: '#cf9d62', dark: '#6b4528', steel: '#b4b7b4', black: '#29282b', red: '#c23a26', cream: '#efe3c6' }, c = new T.Color(), R = Math.PI / 2
 const label = (w, h, draw) => new T.MeshLambertMaterial({ map: canvas(w, h, draw) })
-export function createThing(type) {
+export function createThing(type, look = 0) {
   const k = TYPES[type], s = k.size, P = []
   if (type === 'plank') { for (const x of [-.166, .166]) P.push([round(.318, .09, 5.6, .018), (X, y, z) => c.set(C.wood).lerp(TINT, W.fbm(X * 9 + 3, z * 1.3 + x * 40, 3)), x, 0, 0]); for (const z of [-2.2, 0, 2.2]) P.push([round(.6, .035, .13, .01), C.dark, 0, -.055, z]) }
   if (type === 'log') { P.push([tube(.29, .31, 6.2, 16), (x, y, z) => c.set('#7c5234').lerp(TINT2, W.noise(Math.atan2(x, z) * 5 + 9, y * 1.4)), 0, 0, 0], [tube(.27, .27, 6.22, 16), '#d9aa70', 0, 0, 0], [tube(.15, .15, 6.23, 14), '#c08c52', 0, 0, 0]); for (const [y, a, l] of [[-2, 1, .5], [-.4, 3.6, .7], [1.1, .2, .45], [2.2, 2.4, .55]]) P.push([limb([[0, y, 0, .08], [Math.sin(a) * l, y + .15, Math.cos(a) * l, .05]], 7), '#73492d']) }
@@ -27,6 +27,15 @@ export function createThing(type) {
   if (type === 'door') { const m = doorLeaf([0, 0, 0, 0, 0, 0]), g = new T.Group(); m.position.set(-.4, -.885, 0); g.add(m); return g }
   if (type === 'beer') P.push([tube(.036, .036, .1, 14), '#8a4a1c', 0, -.015, 0], [lathe([[.036, .035], [.034, .05], [.016, .07], [.014, .1], [0, .1]], 14), '#7a3f16'], [tube(.0365, .0365, .05, 14), '#f3e6c2', 0, -.015, 0], [tube(.037, .037, .012, 14), '#c23a26', 0, -.015, 0], [tube(.016, .016, .012, 10), '#d9b04a', 0, .104, 0])
   if (type === 'smokes') P.push([round(.09, .115, .036, .005), '#f2ead6', 0, 0, 0], [round(.091, .04, .037, .004), '#b8392b', 0, .022, 0], [tube(.006, .006, .03, 6), '#fff8ea', -.02, .066, 0], [tube(.006, .006, .024, 6), '#e0a458', .004, .066, 0])
+  if (type === 'wreck') {
+    // Four cars that will not go anywhere any more: a saloon, a pick-up, an estate and a small van. Their wheels are gone or flat, their paint has given up
+    const body = ['#7f9a98', '#a8643f', '#b59a5c', '#8b8f86'][look], skin = (x, y, z) => c.set(body).lerp(RUST, clampK((W.fbm(x * 1.7 + look * 7, y * 2.2 + z * 1.3, 3) - .4) * 2.6 + Math.max(0, -y - .1) * .8)).multiplyScalar(.95), dark = '#1f262b', long = 4.04
+    P.push([round(1.68, .52, long, .13, 2), skin, 0, -.16, 0], [round(1.6, .2, long - .3, .05), '#2c2a28', 0, -.42, 0]); const cab = [[1.9, .15], [1.15, -.72], [2.55, .5], [2.9, .3]][look], [l, z] = cab, h = look === 3 ? .78 : .5
+    P.push([round(1.44, h, l, .16, 2), skin, 0, .08 + h / 2, z], [box(1.47, h * .58, l * .74), dark, 0, .1 + h * .52, z], [box(1.2, h * .58, l + .03), dark, 0, .1 + h * .52, z], [round(1.46, .07, l * .9, .03), skin, 0, .09 + h, z]); for (const u of [-.3, .18]) P.push([box(1.5, h * .8, .07), skin, 0, .1 + h / 2, z + l * u])
+    if (look === 1) P.push([box(1.36, .04, 1.9), '#3a332c', 0, .02, .95], [box(.1, .3, 1.95), skin, .78, .16, .95], [box(.1, .3, 1.95), skin, -.78, .16, .95], [box(1.6, .3, .08), skin, 0, .16, 1.95])
+    for (const e of [-1, 1]) { P.push([round(1.72, .13, .13, .04), (x, y, z) => c.set('#8f908b').lerp(RUST, clampK((W.fbm(x * 3, y * 3, 2) - .35) * 2)), 0, -.3, e * (long / 2 + .01), 0, 0, e * look * .02]); for (const a of [-.62, .62]) P.push([tube(.11, .11, .05, 12), e < 0 ? '#d9d4c0' : '#8a2f22', a, -.1, e * (long / 2), R]); for (const a of [-1, 1]) if ((look * 3 + (e + 1) + a) % 4 !== 1) P.push([tube(.29, .29, .17, 14), '#232323', a * .76, -.25, e * 1.3, 0, 0, R], [tube(.16, .16, .19, 10), '#77716a', a * .76, -.25, e * 1.3, 0, 0, R]) }
+    P.push([round(1.3, .05, 1, .02), skin, .05, .13, -1.45, look === 0 ? -.5 : .02, .04]); const m = build(P, paint); m.castShadow = true; return m
+  }
   if (k.shape === 'rock') return rock(k)
   const m = build(P, ['plank', 'log', 'chair'].includes(type) ? paint : gloss); return m
 }
@@ -39,6 +48,7 @@ function rock(k) {
 }
 const MOSS = new T.Color('#6f7d43')
 
+const clampK = v => Math.max(0, Math.min(.92, v))
 export function createHook() { const m = build([[ring(.045, .016, 14), C.red, 0, .1, 0], [limb([[0, .06, 0, .024], [0, 0, 0, .026], [.05, -.06, 0, .026], [.02, -.13, 0, .025], [-.05, -.1, 0, .018], [-.055, -.055, 0, .008]], 8, 3), '#e4b23c'], [round(.02, .08, .02, .005), C.steel, -.02, -.02, 0, 0, 0, .5]], gloss); return m }
 // A steel rope: sags when it is loose, lies on the ground where the ground is in the way
 export function createRope(color = '#3a3a3e') {
