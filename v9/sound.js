@@ -1,10 +1,13 @@
-// Everything one hears, computed from nothing: the engine, wheels, winches, water, birds, blows, and three cassettes.
+// Everything one hears: the engine from recordings of old trucks (snd/, see lib/LICENSE-sounds.txt), the rest computed from nothing: wheels, winches, water, birds, blows, and three cassettes.
 import * as W from './world.js'
 import { V, FLAG, WINCH, M, BIT, manAt, thingAt, PEOPLE, SET, DOOR, THINGS, beastAt } from './kinds.js'
 import { hourAt } from './land.js'
 
-const { clamp } = W, { sin, PI, exp, random, abs, min, max, pow } = Math, TAU = PI * 2, r1 = () => random() * 2 - 1
+const { clamp } = W, smoothstep = x => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t) }, { sin, PI, exp, random, abs, min, max, pow } = Math, TAU = PI * 2, r1 = () => random() * 2 - 1
+// Name, turns a minute in the recording, how long the loop is
+const TAPES = [['idle', 680, 5.587891], ['run', 2140, 5.840612], ['haul', 3200, 4.474399], ['crank', 0, .486803]], FULL = 4600
 export function createSound() {
+  const tapes = {}; for (const [n] of TAPES) tapes[n] = typeof fetch === 'function' && typeof window !== 'undefined' ? fetch(new URL('./snd/' + n + '.mp3', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)) : null
   let c = null, out, sfx, tape, tapeIn, on = true, loud = .7, L = {}, S = {}, song = null; const ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0, inside: 0, van: { x: 0, y: 0, z: 0 } }
   const make = (sec, f) => { const n = Math.floor(sec * c.sampleRate), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); f(d, n, c.sampleRate); let top = 0; for (const v of d) top = max(top, abs(v)); if (top) for (let i = 0; i < n; i++) d[i] *= .92 / top; return b }
   // A sound that dies away: tones [hertz, share, how fast it dies], then noise [share, dying, how dull]
@@ -16,12 +19,11 @@ export function createSound() {
   function build() {
     const loop = (b, dull = 20000, kind = 'lowpass') => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.loop = true; f.type = kind; f.frequency.value = dull; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(sfx); s.start(0, random() * b.duration); return { s, f, g, p } }
     const wash = make(4, (d, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const w = r1(); a = a * .985 + w * .06; b = b * .8 + w * .2; d[i] = a * 1.6 + b * .5 + w * .12 } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i] * k + d[n - 4000 + i] * (1 - k) } })
-    // Four cylinders, none quite like the others: thirty strokes a second at 900 turns
-    const engine = make(2, (d, n, sr) => { const own = [1, .8, .93, .74]; for (let k = 0; k < 60; k++) { const at = Math.floor((k / 30 + (k % 4 === 2 ? .0012 : 0)) * sr), a = own[k % 4] * (.92 + random() * .16); let lp = 0; for (let i = 0; i < sr * .09; i++) { const t = i / sr; lp += (r1() - lp) * .25; d[(at + i) % n] += a * (sin(TAU * 62 * t) * exp(-t * 34) + .55 * sin(TAU * 124 * t + .5) * exp(-t * 52) + .3 * sin(TAU * 247 * t) * exp(-t * 80) + lp * 1.1 * exp(-t * 85)) } } })
     const crickets = make(3, (d, n, sr) => { for (const [f, gap, at, a] of [[4300, .48, 0, .7], [4720, .62, .13, .45], [3900, .74, .3, .3]]) for (let t0 = at; t0 < 2.8; t0 += gap) for (let j = 0; j < 4; j++) { const o = Math.floor((t0 + j * .034) * sr); for (let i = 0; i < sr * .024 && o + i < n; i++) d[o + i] += a * sin(TAU * f * i / sr) * sin(PI * i / (sr * .024)) } })
-    L = { low: loop(engine, 400), high: loop(engine, 1800, 'bandpass'), wind: loop(wash, 420), river: loop(wash, 1500), roll: loop(wash, 260), splash: loop(wash, 2600), slide: loop(wash, 900, 'bandpass'), hot: loop(wash, 5200, 'highpass'), bugs: loop(crickets, 9000) }
+    L = { wind: loop(wash, 420), river: loop(wash, 1500), roll: loop(wash, 260), splash: loop(wash, 2600), slide: loop(wash, 900, 'bandpass'), hot: loop(wash, 5200, 'highpass'), bugs: loop(crickets, 9000) }
     const winch = make(1, (d, n, sr) => { for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (((t * 88) % 1) * 2 - 1) * .35 + sin(TAU * 352 * t) * .25 + sin(TAU * 176 * t + sin(TAU * 11 * t)) * .3 + r1() * .08 * (((t * 22) % 1) < .12 ? 4 : 1) } }); L.w0 = loop(winch, 1500); L.w1 = loop(winch, 1500)
-    const starter = make(.6, (d, n, sr) => { for (let i = 0; i < n; i++) { const t = i / sr, k = .55 + .45 * sin(TAU * 5 * t); d[i] = ((((t * 95 * (.9 + .1 * k)) % 1) * 2 - 1) * .5 + r1() * .25) * k } }); L.crank = loop(starter, 1300)
+    // The engine: the same six cylinders idling, running and hauling. Each loop lies between two bits of itself, so any stretch of its own length joins end to end
+    for (const [n, , len] of TAPES) tapes[n]?.then(a => c.decodeAudioData(a)).then(b => { const l = loop(b, 900); l.s.loopStart = .1; l.s.loopEnd = .1 + len; L[n] = l }).catch(e => console.warn('sound', n, e))
     const tone = make(1, (d, n, sr) => { for (let i = 0; i < n; i++) { const t = i / sr; for (const f of [349, 440]) for (let k = 1; k < 7; k++) d[i] += sin(TAU * f * k * t) / pow(k, .7) } }); L.horn = loop(tone, 2400)
     S = {
       crash: blow(.9, [[58, 1, 9], [91, .6, 12], [430, .25, 16], [1130, .16, 20], [1710, .1, 24]], [1, 11, .45]), bump: blow(.35, [[64, 1, 16], [118, .5, 22]], [.5, 26, .7]), tin: blow(.5, [[620, .5, 14], [1480, .4, 18], [2330, .25, 24]], [.3, 40, .2]), clank: blow(.7, [[910, .6, 9], [1640, .5, 12], [2710, .3, 15], [240, .5, 24]], [.4, 60, .2]),
@@ -46,7 +48,7 @@ export function createSound() {
   }
   const set = (l, vol, rate, dull, at) => { const t = c.currentTime; l.g.gain.setTargetAtTime(vol, t, .05); if (rate) l.s.playbackRate.setTargetAtTime(rate, t, .03); if (dull) l.f.frequency.setTargetAtTime(dull, t, .06); if (at) { const dx = at.x - ear.x, dz = at.z - ear.z, d = Math.hypot(dx, dz); l.p.pan.setTargetAtTime(d > 1.5 ? clamp((dx * ear.rx + dz * ear.rz) / d, -1, 1) * .7 : 0, t, .08) } }
   const api = {
-    set(k) { on = k.sound; loud = k.music; if (sfx) sfx.gain.value = on ? .8 : 0 }, wake: start, get ctx() { return c }, get bank() { return S }, hit: (n, ...a) => hit(S[n], ...a),
+    set(k) { on = k.sound; loud = k.music; if (sfx) sfx.gain.value = on ? .8 : 0 }, wake: start, get ctx() { return c }, get bank() { return S }, tap: n => out.connect(n), hit: (n, ...a) => hit(S[n], ...a),
     play(n, a, F, mine) {
       if (!c) return; const van = ear.van, man = i => { if (i === mine) return null; const o = manAt(i); return { x: F[o + 1], y: F[o + 2], z: F[o + 3] } }, thing = i => { const o = thingAt(i); return { x: F[o + 1], y: F[o + 2], z: F[o + 3] } }, hk = i => { const o = V.winch + i * WINCH; return { x: F[o + 1], y: F[o + 2], z: F[o + 3] } }
       const beast = i => { const o = beastAt(i); return { x: F[o + 1], y: F[o + 2] + 1, z: F[o + 3] } }, wild = (b, v, i, rate = 1, wait = 0) => hit(b, v, beast(i), rate, wait)
@@ -61,7 +63,10 @@ export function createSound() {
     frame(F, mine, eye, dt, mode) {
       if (!c || c.state !== 'running') return; const e = eye.matrixWorld.elements; Object.assign(ear, { x: e[12], y: e[13], z: e[14], rx: e[0], rz: e[2] }); const van = ear.van = { x: F[1], y: F[2], z: F[3] }, o = manAt(mine), fl = F[V.flags], s = F[V.along]; ear.inside = mode !== 'menu' && (F[o + M.seat] >= 0 || F[o + M.flags] & BIT.van) ? 1 : 0
       const d = Math.hypot(van.x - ear.x, van.y - ear.y, van.z - ear.z), near = 1 / (1 + (d / 9) ** 2), run = fl & FLAG.on ? 1 : 0, turns = F[V.rpm], gas = F[V.gas], v = abs(F[V.speed]), wet = F[V.wet], slip = max(F[V.slip + 2] % 1, F[V.slip + 3] % 1), far = Math.hypot(ear.x - W.at(s).x, ear.z - W.at(s).z)
-      set(L.low, run * near * (.34 + gas * .3), max(.45, turns * 5.1), (ear.inside ? 260 : 420) + gas * 700 + turns * 500, van); set(L.high, run * near * (.03 + gas * .16 + turns * .1) * (ear.inside ? .7 : 1), max(.45, turns * 5.1), 700 + turns * 1500, van); set(L.crank, F[V.crank] * near * .6, 1, 0, van); set(L.horn, fl & FLAG.horn ? near * .3 : 0, 1, 0, van)
+// One recording gives way to the next as the turns rise; a foot on the pedal brings out the hauling one and opens the throat
+      const r = turns * FULL, w = [1 - smoothstep((r - 950) / 850), 0, smoothstep((r - 2000 + gas * 500) / 1500) * (.35 + .65 * gas)], open = (ear.inside ? 620 : 1500) + gas * (ear.inside ? 900 : 1900) + turns * (ear.inside ? 900 : 1800); w[1] = (1 - w[0]) * (1 - w[2] * .6)
+      TAPES.forEach(([n, base], i) => { if (base && L[n]) set(L[n], run * near * w[i] * [1.05, .85, .95][i] * (.62 + gas * .38) * (ear.inside ? .8 : 1), clamp(r / base, .5, 2.2), open * (i ? 1 : 1.5), van) })
+      if (L.crank) set(L.crank, F[V.crank] * near * .5, 1, ear.inside ? 2600 : 6000, van); set(L.horn, fl & FLAG.horn ? near * .3 : 0, 1, 0, van)
       set(L.roll, near * min(1, v / 9) * .8, 1, 200 + v * 45, van); set(L.splash, near * min(1, wet) * min(1, v / 2.5) * .6, 1, 0, van); set(L.slide, near * slip * .5, 1, 500 + slip * 500, van); set(L.hot, near * clamp((F[V.heat] - .6) * 2, 0, 1) * min(1, v) * .12, 1, 0, van)
       const high = W.snowy ? W.snowy(ear.x, ear.z, ear.y) : 0, bog = W.swampy(ear.x, ear.z), hour = hourAt(s), t = c.currentTime; let water = max(clamp(1 - (W.height(ear.x, ear.z) - W.WATER) / 9, 0, 1) * (1 - bog) * (ear.x < -190 || far < 60 ? 1 : 0), clamp(1.5 - Math.hypot(ear.x - W.FALLS.x, ear.y - 14, ear.z - W.FALLS.z) / 30, 0, 1.7)); const shore = W.shoreOf(ear.x, ear.z); if (shore < 90) water = max(water, clamp(1.15 - max(0, shore) / 80, 0, 1) * (.75 + .55 * sin(t * .62) ** 3)); set(L.wind, (.05 + high * .26) * (ear.inside ? .5 : 1) * (.8 + .2 * sin(t * .4)), 1, 300 + high * 350 + 120 * sin(t * .27)); set(L.river, water * .26 * (ear.inside ? .6 : 1), 1, 1200); set(L.bugs, clamp(hour - 1.2, 0, 1) * clamp(4.5 - hour, 0, 1) * .05 * (ear.inside ? .5 : 1))
       for (const i of [0, 1]) { const p = V.winch + i * WINCH, m = F[p + 6] && F[p] ? 1 : 0, at = { x: F[p + 1], y: F[p + 2], z: F[p + 3] }; set(L['w' + i], m * near * .3, 1.15 - F[p + 5] * .5, 1500 - F[p + 5] * 700, van) }

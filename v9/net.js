@@ -2,7 +2,7 @@
 // Devices meet at a small service, then try to talk directly (WebRTC). Until that works, or if it never does, messages go through the service.
 import { HEAD, MAN, THING, PEOPLE, N, NB, BEAST, beastAt } from './kinds.js'
 
-export const RELAY = globalThis.RELAY_URL || 'wss://para-link.green-horizon.workers.dev', VERSION = 8, GAME = 'turn'
+export const RELAY = globalThis.RELAY_URL || 'wss://para-link.green-horizon.workers.dev', VERSION = 9, GAME = 'turn'
 export const FRAMES = 1, EVENTS = 2, INPUT = 3, ACT = 4, SIGNAL = 5, HELLO = 6, WELCOME = 7, SORRY = 8
 const enc = new TextEncoder(), dec = new TextDecoder()
 export const newCode = () => { let s = ''; while (s.length < 6) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 250) s += v % 10 } return s }

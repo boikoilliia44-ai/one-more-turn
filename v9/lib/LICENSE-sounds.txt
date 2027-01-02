@@ -1,0 +1,6 @@
+Engine sounds in snd/ are cut, levelled and filtered from CC0 (public domain) recordings, no credit required:
+idle.mp3   "G14-25-Truck Idling and Stop" by craigsmith, https://freesound.org/s/438094/
+run.mp3    "R20-37-Constant Fast Car Engine" by craigsmith, https://freesound.org/s/481726/
+haul.mp3   "R03-32-Old Truck Engine Working Hard" by craigsmith, https://freesound.org/s/487152/
+crank.mp3  "Car engine start 01", https://opengameart.org/content/car-engine-start-01
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

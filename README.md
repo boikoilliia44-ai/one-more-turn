@@ -8,4 +8,4 @@
 - ПК: відкрий посилання в Chrome, Edge або Firefox. WASD, мишка, E, пробіл.
 - Android: є окремий застосунок (APK).
 
-Текстури каменю й ґрунту: ambientCG і Poly Haven (CC0). Three.js, Rapier і шрифт Fira Sans Condensed мають свої ліцензії, вони лежать поруч із ними в теці `lib`.
+Текстури каменю й ґрунту: ambientCG і Poly Haven (CC0). Звук мотора: записи старих вантажівок із Freesound і OpenGameArt (CC0), перелік у `lib/LICENSE-sounds.txt`. Three.js, Rapier і шрифт Fira Sans Condensed мають свої ліцензії, вони лежать поруч із ними в теці `lib`.

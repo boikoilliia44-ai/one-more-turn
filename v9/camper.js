@@ -1,7 +1,7 @@
 // The camper: an old cream motorhome with a brick-red stripe, a brow over the windscreen, black window frames and tyres for bad roads. What is inside is in salon.js
 import * as T from 'three'
 import { geometry, build, box, round, tube, ball, ring, limb, slab, soft, wider, rect, lathe, pill, canvas, paint, gloss, INDOOR } from './shapes.js'
-import { WHEELS, RADIUS, DOOR, HATCH, STOVE, SMALL } from './kinds.js'
+import { WIDE, WHEELS, RADIUS, DOOR, HATCH, STOVE, SMALL } from './kinds.js'
 import { HUE as H, LAMP, LAMPS, createSalon, dress, cosy as warm, sheet, vault } from './salon.js'
 
 export const RIM = .25                                                     // how wide the steering wheel is; the hands need it too
@@ -146,7 +146,7 @@ export function createCamper() {
     // v: numbers of the van (steer, speed, flags...), dt
     pose(v, dt) {
       wheels.forEach((w, i) => { w.h.position.y = v.drop[i]; w.h.rotation.y = i < 2 ? -v.steer : 0; w.m.rotation.x = -v.spin[i]; w.h.rotation.z = v.tyre[i] <= 0 ? .09 * (i % 2 ? 1 : -1) : 0 })
-      wheel.rotation.z = -v.steer * 5.2; leaf.rotation.y = v.leaf * 1.9; { const k = v.lid * v.lid * (3 - 2 * v.lid); lid.rotation.x = -k * 1.95 }
+      wheel.rotation.z = -v.steer * 5.2; leaf.rotation.y = v.leaf * WIDE; { const k = v.lid * v.lid * (3 - 2 * v.lid); lid.rotation.x = -k * 1.95 }
       const wipe = v.small & SMALL.wipe; if (wipe || sweep) { const n = sweep + dt * 4.6; sweep = !wipe && n >= Math.PI * 2 ? 0 : n % (Math.PI * 2) } const turn = (1 - Math.cos(sweep)) / 2 * 1.6; for (const w of wipers) w.rotation.z = turn; flick.rotation.z += ((wipe ? -.35 : 0) - flick.rotation.z) * Math.min(1, dt * 14)
       crust = Math.max(v.grime, crust - dt * .006); mudU.uIn.value = v.grime * .8; mudU.uOut.value = crust * .95; cosy += ((v.small & SMALL.lamp ? 1 : 0) - cosy) * Math.min(1, dt * 12); LAMP.value = cosy * .95; { const b = tmp.set(0, 1.8, -.35).applyQuaternion(van.quaternion).add(van.position); INDOOR.value.set(b.x, b.y, b.z, cosy * 1.9) } shadeM.color.set('#d9c9a2').lerp(tone.set('#fff3c8'), cosy); fire.visible = !!(v.small & SMALL.stove); if (fire.visible) fireM.opacity = .7 + Math.random() * .25; pull += ((v.brake ? 1 : 0) - pull) * Math.min(1, dt * 10); hand.rotation.x = -.25 - pull * -.75; lever.rotation.x = v.back ? .2 : v.on ? -.14 : 0
       const lost = v.broke | 0; leaf.visible = !(lost & 1); back.visible = !(lost & 2); { const s = Math.max(-6, Math.min(6, v.speed * v.speed * Math.tan(v.steer) / 3.75)), f = Math.max(-5, Math.min(5, v.gain || 0)); tmp.set(0, -1, 0).applyQuaternion(tilt.copy(van.quaternion).invert()); alive(dt, tmp.x - s / 9.81, -tmp.z - f / 9.81, v.heading || 0, cosy) } jag.visible = !!(lost & 2); const lit = v.lights && !(lost & 4); lampM.color.set(lit ? '#fff6d8' : lost & 4 ? '#3b3a38' : '#d9d0b4'); beam.intensity = lit ? 60 : 0; stopM.color.set(v.braking ? '#ff3a22' : '#8c2415'); swing += (v.lean * -14 - sway * 30 - swing * 1.2) * dt; sway += swing * dt; charm.rotation.z = Math.max(-1.2, Math.min(1.2, sway)); charm.rotation.x = Math.max(-.6, Math.min(.6, sway * .5))

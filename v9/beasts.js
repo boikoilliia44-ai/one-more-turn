@@ -1,7 +1,7 @@
 // The animals: what they want, how they walk, what they are afraid of. Runs on the host, like all rules.
 import * as W from './world.js'
 import { add, sub, scale, dot, unit, len, rot, back, dist, aim, wrap, UP } from './vec.js'
-import { BEASTS, KIND, DOOR, CALM, ALERT, CHASE, HIT, EAT, FLEE, DOWN, CARRY } from './kinds.js'
+import { BIG, BEASTS, KIND, DOOR, CALM, ALERT, CHASE, HIT, EAT, FLEE, DOWN, CARRY } from './kinds.js'
 
 const { clamp } = W, rnd = (a, b) => a + Math.random() * (b - a), flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
 export function createBeasts({ R, world, van, group, say, people, things, state }) {
@@ -12,7 +12,7 @@ export function createBeasts({ R, world, van, group, say, people, things, state 
   const packs = {}, packOf = b => packs[b.d.road] ||= { next: 4, howl: 6, all: list.filter(o => o.type === 'wolf' && o.d.road === b.d.road) }, aboard = m => m.seat || van.inside(m.body.translation()), lookout = m => { const p = m.body.translation(), t = W.SITES.tower; return p.y > t.y + 6 && Math.hypot(p.x - t.x, p.z - t.z) < 4 }, prey = m => m.used && !m.out && !m.grab && !aboard(m) && !lookout(m), at = m => m.seat ? m.eye() : m.body.translation()
   const go = (b, st, t = 0) => { b.state = st; b.t = t; b.did = false }, nearest = (b, far, ok = prey) => { let best = null; for (const m of people) if (ok(m)) { const d = flat(b, at(m)); if (d < far) { far = d; best = m } } return best ? { m: best, d: far } : null }
   // The body of the camper from above: how far a point is outside it, and the way out
-  const hull = (p, r = 0) => { const l = back(van.body.rotation(), sub({ x: p.x, y: van.body.translation().y + .8, z: p.z }, van.body.translation())), dx = Math.abs(l.x) - 1.15 - r, dz = Math.abs(l.z) - 3.1 - r; return { l, out: Math.max(dx, dz), side: dx > dz ? { x: Math.sign(l.x) || 1, y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(l.z) || 1 } } }
+  const hull = (p, r = 0) => { const l = scale(van.local({ x: p.x, y: van.body.translation().y + .8, z: p.z }), BIG), dx = Math.abs(l.x) - 1.15 * BIG - r, dz = Math.abs(l.z) - 3.1 * BIG - r; return { l, out: Math.max(dx, dz), side: dx > dz ? { x: Math.sign(l.x) || 1, y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(l.z) || 1 } } }
   function walk(b, to, speed, dt, r = .6, quick = 5) {
     const want = Math.atan2(-(to.x - b.x), -(to.z - b.z)), d = wrap(want - b.yaw); b.yaw += clamp(d, -quick * dt, quick * dt); b.v += (speed * (Math.abs(d) > 1.6 ? .35 : 1) - b.v) * Math.min(1, dt * 5); let x = b.x - Math.sin(b.yaw) * b.v * dt, z = b.z - Math.cos(b.yaw) * b.v * dt
     if ((b.look -= dt) < 0) { b.look = .5; b.trees = W.TREES.filter(t => Math.abs(t.x - b.x) < 7 && Math.abs(t.z - b.z) < 7).concat(W.ROCKS.filter(t => t.r > .7 && !t.over && Math.abs(t.x - b.x) < 8 && Math.abs(t.z - b.z) < 8)) } for (const t of b.trees) { const e = Math.hypot(x - t.x, z - t.z), k = t.r + r; if (e < k && e > .01) { x = t.x + (x - t.x) / e * k; z = t.z + (z - t.z) / e * k } }

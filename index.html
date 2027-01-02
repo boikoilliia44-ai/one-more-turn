@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<base href="v8/">
+<base href="v9/">
 <link rel="manifest" href="../app.webmanifest"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../icon-180.png"><meta name="theme-color" content="#5d7780"><meta name="apple-mobile-web-app-title" content="Поворот">
 <meta property="og:title" content="Ще один поворот"><meta property="og:description" content="Старий кемпер, дві лебідки й дорога, якої майже немає. До чотирьох друзів."><meta property="og:image" content="https://boikoilliia44-ai.github.io/one-more-turn/icon-512.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -33,7 +33,7 @@ button:disabled{opacity:.45}
 .rb svg{width:54%;height:54%}
 .rb b{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font:700 13px/1 Fira,sans-serif;color:#fff;text-shadow:0 1px 3px #000a,0 0 2px #000a;white-space:nowrap}
 .rb.small{width:calc(var(--u)*.72);height:calc(var(--u)*.72)}
-.rb i{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(var(--sun) calc(var(--p,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 86%,#000 88%);mask:radial-gradient(closest-side,#0000 86%,#000 88%)}
+.rb svg.ring{position:absolute;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px);stroke:var(--sun);stroke-width:7;stroke-linecap:butt;transform:rotate(-90deg);visibility:hidden}
 kbd{display:none}#hud.keys kbd{display:block;position:absolute;right:-4px;top:-6px;min-width:20px;padding:2px 4px;border-radius:5px;background:#fff;color:#222;font:700 12px/1 Fira,sans-serif;text-align:center}
 
 /* The state of the camper, thin, on top */

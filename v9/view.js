@@ -1,7 +1,7 @@
 // Draws one moment of the game from its numbers (kinds.js): the camper, the people, the things, the ropes, the own hands, dust and smoke. Sets the camera.
 import * as T from 'three'
 import * as W from './world.js'
-import { V, FLAG, WINCH, M, BIT, SEATS, HOOKS, THINGS, TYPES, N, PEOPLE, NB, beastAt, manAt, thingAt, STOWED, HELD, SET } from './kinds.js'
+import { BIG, single, V, FLAG, WINCH, M, BIT, SEATS, HOOKS, THINGS, TYPES, N, PEOPLE, NB, beastAt, manAt, thingAt, STOWED, HELD, SET } from './kinds.js'
 import { createCamper, RIM } from './camper.js'
 import { createPerson, posePerson, createArms, lookOf } from './folkmodels.js'
 import { createThing, createHook, createRope, createScenery } from './stuff.js'
@@ -15,14 +15,23 @@ const EYE = .6, LEG = .92, { clamp } = W, wrap = a => Math.atan2(Math.sin(a), Ma
 // Where the rope of the ferry hangs
 const ROPE = W.RAFT.x + W.RAFT.rope - .4, ropeY = z => { const a = W.RAFT.near + W.RAFT.hz + 2, b = W.RAFT.far - W.RAFT.hz - 2, u = (z - b) / (a - b); return W.RAFT.top + 1.06 - 4 * u * (1 - u) * .28 }
 export function createView(stage, phone) {
-  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene), places = createPlaces(scene, phone), north = createNorth(scene); scene.add(camper.van)
+  const { scene, eye } = stage, camper = createCamper(), decor = createScenery(scene), town = createTown(scene), places = createPlaces(scene, phone), north = createNorth(scene); scene.add(camper.van); camper.van.scale.setScalar(BIG)
   const things = THINGS.map(d => { const m = d.type === 'tail' ? rear() : createThing(d.type, d.look); m.visible = false; scene.add(m); return m }), hooks = HOOKS.map(() => { const h = createHook(), r = createRope(); scene.add(h, r.m); return { h, r, grip: new T.Vector3() } }), folk = Array(PEOPLE).fill(null), zoo = Array(NB).fill(null), fx = dust(scene, phone)
   // The own arms: before the eye, or on the steering wheel
   let arms = null, look = -1; const own = new T.Group(), sh = [new T.Vector3(), new T.Vector3()], to = new T.Vector3(); scene.add(own)
   // The rear wall that has come off: the same pieces, laid round their middle
-  function rear() { const g = new T.Group(), m = camper.back.clone(); m.position.set(0, -1, -3.03); g.add(m); return g }
-  const vq = new T.Quaternion(), vp = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = new T.Vector3(), b = new T.Vector3(), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0), lean = new T.Quaternion(), flat = new T.Quaternion(); let puff = 0, tipsy = 0, bobY = null, roll = 0, shake = 0, lastSpeed = 0, out = 0
+  function rear() { const g = new T.Group(), m = camper.back.clone(); m.position.set(0, -BIG, -3.03 * BIG); m.scale.setScalar(BIG); g.add(m); return g }
+  const vq = new T.Quaternion(), vp = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = new T.Vector3(), b = new T.Vector3(), tip = new T.Vector3(), up = new T.Vector3(0, 1, 0), lean = new T.Quaternion(), flat = new T.Quaternion(); let puff = 0, tipsy = 0, bobY = null, roll = 0, tilt = 0, shake = 0, lastSpeed = 0, out = 0
   const v = { drop: [0, 0, 0, 0], spin: [0, 0, 0, 0], tyre: [1, 1, 1, 1], lean: 0 }, api = { camper, own: () => arms, heading: 0, shake: k => { shake = Math.min(1, shake + k) }, fx, folk, zoo, north }
+
+  // Where hands hold a thing: the spot of it that lies before the body, and how far it reaches from there to the side r
+  const spot = new T.Vector3(), iq = new T.Quaternion(), ir = new T.Vector3(), right = new T.Vector3(), side2 = [new T.Vector3(), new T.Vector3()]; let grab = 0; const last = [new T.Vector3(99), new T.Vector3(99)]
+  function grip(F, it, near, r) {
+    const u = thingAt(it), k = TYPES[THINGS[it].type], [x, y, z] = k.size; spot.set(F[u + 1], F[u + 2], F[u + 3]); iq.set(F[u + 4], F[u + 5], F[u + 6], F[u + 7])
+    if (k.along) { ir.set(0, 0, 1).applyQuaternion(iq); spot.addScaledVector(ir, clamp(ir.dot(near) - ir.dot(spot), .15 - z, z - .15)) }
+    ir.copy(r).applyQuaternion(iq.invert()); const X = Math.abs(ir.x) + 1e-5, Y = Math.abs(ir.y) + 1e-5, Z = Math.abs(ir.z) + 1e-5
+    return Math.min(.44, k.shape === 'box' ? Math.min(x / X, y / Y, k.along ? 9 : z / Z) : k.shape === 'can' ? Math.min(y / Y, x / Math.hypot(X, Z)) : x * .93)
+  }
 
   api.draw = (F, mine, me, dt, t) => {
     vp.set(F[1], F[2], F[3]); vq.set(F[4], F[5], F[6], F[7]).normalize(); camper.van.position.copy(vp); camper.van.quaternion.copy(vq); a.set(0, 0, -1).applyQuaternion(vq); api.heading = Math.atan2(-a.x, -a.z); const fl = F[V.flags]
@@ -31,10 +40,12 @@ export function createView(stage, phone) {
     const o = manAt(Math.max(0, mine)), seat = mine < 0 ? -1 : F[o + M.seat], flags = F[o + M.flags], lost = flags & (BIT.down | BIT.out)
     // ---- The camera
     if (seat >= 0) {
-      const s = SEATS[seat]; a.set(s.x, 1.31, s.z - (s.z < -1 ? .06 : 0)).applyMatrix4(camper.van.matrixWorld); eye.position.copy(a); eye.quaternion.copy(vq).multiply(q.setFromEuler(e.set(me.pitch, wrap(me.yaw - api.heading), 0))); bobY = null
+      const s = SEATS[seat]; a.set(s.x, 1.31, s.z - (s.z < -1 ? .06 : 0)).applyMatrix4(camper.van.matrixWorld); eye.position.copy(a); eye.quaternion.copy(vq).multiply(q.setFromEuler(e.set(me.pitch, wrap(me.yaw - api.heading), 0))); bobY = null; tilt = 1
     } else {
-      const aboard = flags & BIT.van, w = Math.min(1, F[o + M.speed] / 3) * (flags & BIT.ground ? 1 : 0), f = F[o + M.pace] * 4.1; a.set(F[o + 1], F[o + 2] + EYE, F[o + 3]); if (bobY === null || Math.abs(bobY - a.y) > .8 || aboard) bobY = a.y; bobY += (a.y - bobY) * Math.min(1, dt * 16); out += ((lost ? 1 : 0) - out) * Math.min(1, dt * 6)
-      eye.position.set(a.x, bobY + Math.abs(Math.sin(f)) * .035 * w - out * .9, a.z); flat.setFromAxisAngle(up, api.heading).invert(); lean.copy(vq).multiply(flat); if (!aboard) lean.identity(); else lean.slerp(q.identity(), .45); eye.quaternion.copy(lean).multiply(q.setFromEuler(e.set(me.pitch, me.yaw, out * .9 + Math.sin(f) * .006 * w)))
+      // In the cabin one leans with the camper: the eye stands on the camper's floor, not on the horizon
+      const cab = flags & BIT.cab, w = Math.min(1, F[o + M.speed] / 3) * (flags & BIT.ground ? 1 : 0), f = F[o + M.pace] * 4.1, soles = F[o + 2] - LEG; if (bobY === null || Math.abs(bobY - soles) > .8 || flags & BIT.van) bobY = soles; bobY += (soles - bobY) * Math.min(1, dt * 16); out += ((lost ? 1 : 0) - out) * Math.min(1, dt * 6)
+      tilt += ((cab ? 1 : 0) - tilt) * Math.min(1, dt * (cab ? 12 : 9)); if (Math.abs(tilt - (cab ? 1 : 0)) < .004) tilt = cab ? 1 : 0; lean.copy(vq).multiply(flat.setFromAxisAngle(up, api.heading).invert()); if (tilt < 1) lean.slerp(q.identity(), 1 - tilt); a.set(0, LEG + EYE + Math.abs(Math.sin(f)) * .035 * w, 0).applyQuaternion(lean)
+      eye.position.set(F[o + 1] + a.x, bobY + a.y - out * .9, F[o + 3] + a.z); eye.quaternion.copy(lean).multiply(q.setFromEuler(e.set(me.pitch, me.yaw, out * .9 + Math.sin(f) * .006 * w)))
     }
     // Beer: the head swims
     if (F[o + M.state] & 2) tipsy = Math.min(1, tipsy + dt * .4); else tipsy = Math.max(0, tipsy - dt * .25); if (tipsy > .001) eye.quaternion.multiply(q.setFromEuler(e.set(Math.sin(t * .9) * .035 * tipsy, Math.sin(t * .63 + 1) * .06 * tipsy, Math.sin(t * .77) * .075 * tipsy)))
@@ -48,10 +59,10 @@ export function createView(stage, phone) {
     for (let i = 0; i < PEOPLE; i++) {
       const p = manAt(i), used = F[p] > 0; let m = folk[i]; if (!used || i === mine) { if (m) m.g.visible = false; continue } if (!m || m.look !== F[p + M.look]) { if (m) scene.remove(m.g); m = folk[i] = createPerson(F[p + M.look]); m.look = F[p + M.look]; scene.add(m.g) } m.g.visible = true
       const st = F[p + M.seat], fg = F[p + M.flags], it = F[p + M.item], hk = F[p + M.hook], lie = fg & (BIT.down | BIT.out)
-      if (st >= 0) { const s = SEATS[st]; m.g.position.copy(a.set(s.x, .08, s.z).applyMatrix4(camper.van.matrixWorld)); m.g.quaternion.copy(vq).multiply(q.setFromAxisAngle(up, clamp(wrap(F[p + 4] - api.heading - s.yaw), -.6, .6) + s.yaw)) }
-      else { m.g.position.set(F[p + 1], F[p + 2] - LEG, F[p + 3]); m.g.quaternion.setFromAxisAngle(up, F[p + 4]); if (lie) { m.g.position.y += .55; m.g.quaternion.multiply(q.setFromAxisAngle(a.set(1, 0, 0), -1.5)) } }
-      m.g.updateMatrixWorld(true); let hold = null, wide = .16; if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[u + 1], F[u + 2], F[u + 3]); m.g.worldToLocal(hold); wide = Math.min(.36, k.size[0] + .05); if (k.along) hold.z = Math.max(hold.z, -.75) } else if (hk >= 0) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[V.winch + hk * WINCH + 1], F[V.winch + hk * WINCH + 2], F[V.winch + hk * WINCH + 3]); m.g.worldToLocal(hold); wide = .07 } else if (F[p + M.state] & 16) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(ROPE, W.RAFT.top + .95, F[p + 3] + Math.sin(t * 2.6) * .22); m.g.worldToLocal(hold); if (hold.length() > 1) hold.setLength(1); wide = .08 }
-      const lit = F[p + M.state] & 4; if (lit && !m.cig) { m.cig = cigarette(); m.parts.head.add(m.cig) } if (m.cig) m.cig.visible = !!lit; if (hold && hold.length() > 2.4) hold = null; posePerson(m, { pitch: clamp(F[p + 5], -.8, .8), speed: F[p + M.speed], pace: F[p + M.pace], seat: st === 0 ? 1 : st > 0 ? 2 : 0, ground: fg & BIT.ground, down: lie, out: lie, emote: F[p + M.emote], hold, wide, t }, dt)
+      if (st >= 0) { const s = SEATS[st]; m.g.position.copy(a.set(s.x, .08, s.z).applyMatrix4(camper.van.matrixWorld)); m.g.quaternion.copy(vq).multiply(q.setFromAxisAngle(up, clamp(wrap(F[p + 4] - api.heading - s.yaw), -.6, .6) + s.yaw)); m.g.scale.setScalar(BIG); m.tilt = 1 }
+      else { m.g.scale.setScalar(1); m.g.position.set(F[p + 1], F[p + 2] - LEG, F[p + 3]); m.tilt = (m.tilt || 0) + ((fg & BIT.cab ? 1 : 0) - (m.tilt || 0)) * Math.min(1, dt * 10); m.g.quaternion.identity(); if (m.tilt > .01) m.g.quaternion.copy(vq).multiply(flat.setFromAxisAngle(up, api.heading).invert()).slerp(q.identity(), 1 - m.tilt); m.g.quaternion.multiply(q.setFromAxisAngle(up, F[p + 4])); if (lie) { m.g.position.y += .55; m.g.quaternion.multiply(q.setFromAxisAngle(a.set(1, 0, 0), -1.5)) } }
+      m.g.updateMatrixWorld(true); let hold = null, wide = .16; if (it >= 0) { right.set(1, 0, 0).applyQuaternion(m.g.quaternion); a.set(0, .95, -.6).applyMatrix4(m.g.matrixWorld); wide = grip(F, it, a, right) + .04; hold = m.hold || (m.hold = new T.Vector3()); hold.copy(spot); m.g.worldToLocal(hold) } else if (hk >= 0) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(F[V.winch + hk * WINCH + 1], F[V.winch + hk * WINCH + 2], F[V.winch + hk * WINCH + 3]); m.g.worldToLocal(hold); wide = .07 } else if (F[p + M.state] & 16) { hold = m.hold || (m.hold = new T.Vector3()); hold.set(ROPE, W.RAFT.top + .95, F[p + 3] + Math.sin(t * 2.6) * .22); m.g.worldToLocal(hold); if (hold.length() > 1) hold.setLength(1); wide = .08 }
+      const lit = F[p + M.state] & 4; if (lit && !m.cig) { m.cig = cigarette(); m.parts.head.add(m.cig) } if (m.cig) m.cig.visible = !!lit; if (hold && hold.distanceTo(a.set(0, .95, 0)) > 1.35) hold = null; posePerson(m, { pitch: clamp(F[p + 5], -.8, .8), speed: F[p + M.speed], pace: F[p + M.pace], seat: st === 0 ? 1 : st > 0 ? 2 : 0, ground: fg & BIT.ground, down: lie, out: lie, emote: F[p + M.emote], hold, wide, one: it >= 0 && single(TYPES[THINGS[it].type]), t }, dt)
     }
 
     // Smoke: a puff every two seconds from everybody who has a cigarette
@@ -61,16 +72,20 @@ export function createView(stage, phone) {
 
     // ---- The own hands
     if (look !== F[o + M.look]) { look = F[o + M.look]; if (arms) own.clear(); arms = createArms(lookOf(look)); for (const A of arms) own.add(A.root) }
-    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote]; own.visible = mine >= 0 && !lost && (seat === 0 || it >= 0 || hk >= 0 || em > 0 || F[o + M.state] & 16)
+    const it = F[o + M.item], hk = F[o + M.hook], em = F[o + M.emote], busy = it >= 0 || hk >= 0 || em > 0 || F[o + M.state] & 16; let reach = busy ? 1 : 0
+    if (it >= 0) { right.set(1, 0, 0).applyQuaternion(eye.quaternion); a.set(0, -.34, -.62).applyQuaternion(eye.quaternion).add(eye.position); const w = grip(F, it, a, right); for (const i of [0, 1]) side2[i].copy(spot).addScaledVector(right, (i ? 1 : -1) * (w + .03)); if (spot.distanceTo(eye.position) > 1.45) reach = 0 }
+    // Hands come up to what they take, and go down again when it is gone or has slipped out of reach
+    if (seat >= 0 || lost) grab = 0; else grab += (reach - grab) * Math.min(1, dt * (reach ? 16 : 11)); own.visible = mine >= 0 && !lost && (seat === 0 || grab > .03)
     if (own.visible) {
-      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * RIM, Math.sin(f) * RIM, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
+      if (seat === 0) { own.position.copy(camper.van.position); own.quaternion.copy(camper.van.quaternion); own.scale.setScalar(BIG); own.updateMatrixWorld(true); const turn = clamp(-v.steer * 5.2, -1.1, 1.1); arms.forEach((A, i) => { const s = i ? 1 : -1, f = Math.PI / 2 - s * 1.12 + turn; to.set(Math.cos(f) * RIM, Math.sin(f) * RIM, .045).applyAxisAngle(a.set(1, 0, 0), -.62).add(camper.post.position); sh[i].set(-.55 + s * .25, .94, -1.82); A.reach(sh[i], to, .2, -.5) }) }
       else {
-        own.position.copy(eye.position); own.quaternion.copy(eye.quaternion); own.updateMatrixWorld(true); arms.forEach((A, i) => { const s = i ? 1 : -1; sh[i].set(s * .27, -.42, .12); A.root.visible = true
-          if (it >= 0) { const u = thingAt(it), k = TYPES[THINGS[it].type]; to.set(F[u + 1], F[u + 2], F[u + 3]); own.worldToLocal(to); if (k.along) to.z = Math.max(to.z, -.62); to.x += s * Math.min(.38, k.size[0] + .045); to.y -= .02; to.z += .04; if (to.length() > 1.25) to.setLength(1.25) }
-          else if (hk >= 0) { if (!i) { A.root.visible = false; return } to.copy(hooks[hk].grip); own.worldToLocal(to); to.y += .03; to.z += .03 }
+        own.position.copy(eye.position); own.quaternion.copy(eye.quaternion); own.scale.setScalar(1); own.updateMatrixWorld(true); arms.forEach((A, i) => { const s = i ? 1 : -1; sh[i].set(s * .27, -.42, .12); A.root.visible = true
+          if (!busy) { to.copy(last[i]); if (to.x > 90) { A.root.visible = false; return } }
+          else if (it >= 0) { if (!i && single(TYPES[THINGS[it].type])) { A.root.visible = false; last[i].x = 99; return } to.copy(side2[i]); own.worldToLocal(to); to.z += .03 }
+          else if (hk >= 0) { if (!i) { A.root.visible = false; last[i].x = 99; return } to.copy(hooks[hk].grip); own.worldToLocal(to); to.y += .03; to.z += .03 }
           else if (F[o + M.state] & 16) { const u = (t * .62 + i * .5) % 1, fz = -Math.cos(2 * Math.atan2(eye.quaternion.y, eye.quaternion.w)) < 0 ? -1 : 1, z = eye.position.z + fz * (.72 + i * .2 + Math.cos(u * 6.283) * .2); to.set(ROPE, ropeY(z) + Math.max(0, Math.sin(u * 6.283)) * .07, z); own.worldToLocal(to); if (to.length() > .78) to.setLength(.78) }
-          else if (em === 1) { if (!i) { A.root.visible = false; return } to.set(.34 + Math.sin(t * 11) * .1, .02, -.5) } else if (em === 2 || em === 4) { if (!i) { A.root.visible = false; return } to.set(.14, -.1, -.6 - (em === 4 ? .1 : 0)) } else to.set(s * (.3 + Math.sin(t * 9) * .05), em === 3 ? .08 : -.1 + Math.sin(t * 8) * .1 * s, -.5)
-          A.reach(sh[i], to, it >= 0 ? .5 : 0, em === 1 ? .9 : 0) }) }
+          else if (em === 1) { if (!i) { A.root.visible = false; last[i].x = 99; return } to.set(.34 + Math.sin(t * 11) * .1, .02, -.5) } else if (em === 2 || em === 4) { if (!i) { A.root.visible = false; last[i].x = 99; return } to.set(.14, -.1, -.6 - (em === 4 ? .1 : 0)) } else to.set(s * (.3 + Math.sin(t * 9) * .05), em === 3 ? .08 : -.1 + Math.sin(t * 8) * .1 * s, -.5)
+          if (busy && reach) last[i].copy(to); if (grab < .98) { to.lerp(b.set(s * .34, -.95, -.2), 1 - grab) } A.reach(sh[i], to, it >= 0 ? .5 : 0, em === 1 ? .9 : 0) }) }
     }
     decor.step(t); town.step(eye.position, t); places.step(eye, t, stage.r.domElement.height); north.step(F, eye, t); fx.step(F, camper.van, dt, eye)
   }

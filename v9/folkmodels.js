@@ -54,7 +54,7 @@ export function posePerson(o, p, dt) {
   parts.legs.forEach((l, i) => { const s = i ? 1 : -1; l.position.y = .47 + bob * .5 + (sit ? -.06 : 0); l.rotation.x = Math.sin(f) * s * .75 * w + 1.35 * m.sit + (p.ground || sit ? 0 : s * .4) })
   const air = p.down || p.out ? 1 : 0; parts.arms.forEach((A, i) => {
     const s = i ? 1 : -1; v1.set(s * .27, .95 + bob + sag, -.02)
-    if (p.hold) v2.copy(p.hold).add(a.set(s * p.wide, -.02, .06)); else if (p.emote === 1 && s > 0) v2.set(.5 + Math.sin(t * 11) * .14, 1.5, -.1); else if (p.emote === 2 && s > 0) v2.set(.12, 1.18, -.62); else if (p.emote === 3) v2.set(s * .45, 1.5 + Math.sin(t * 9) * .12, -.05); else if (p.emote === 4 && s > 0) v2.set(.2, 1.12, -.5); else if (p.emote === 5) v2.set(s * (.34 + Math.sin(t * 8 + s) * .12), .95 + Math.sin(t * 8) * .25 * s, -.3)
-    else if (sit === 1) v2.set(s * .19, .93, -.42); else if (sit) v2.set(s * .22, .62, -.3); else v2.set(s * (.4 + .05 * air), .56 + (air || !p.ground ? .45 : 0) + bob, -.04 - Math.sin(f) * s * .3 * w); A.reach(v1, v2, 0, p.hold ? 0 : -.3)
+    if (p.hold && (!p.one || s > 0)) v2.copy(p.hold).add(a.set(s * p.wide, -.02, .06)); else if (p.emote === 1 && s > 0) v2.set(.5 + Math.sin(t * 11) * .14, 1.5, -.1); else if (p.emote === 2 && s > 0) v2.set(.12, 1.18, -.62); else if (p.emote === 3) v2.set(s * .45, 1.5 + Math.sin(t * 9) * .12, -.05); else if (p.emote === 4 && s > 0) v2.set(.2, 1.12, -.5); else if (p.emote === 5) v2.set(s * (.34 + Math.sin(t * 8 + s) * .12), .95 + Math.sin(t * 8) * .25 * s, -.3)
+    else if (sit === 1) v2.set(s * .19, .93, -.42); else if (sit) v2.set(s * .22, .62, -.3); else v2.set(s * (.4 + .05 * air), .56 + (air || !p.ground ? .45 : 0) + bob, -.04 - Math.sin(f) * s * .3 * w); A.reach(v1, v2, 0, p.hold && (!p.one || s > 0) ? 0 : -.3)
   })
 }

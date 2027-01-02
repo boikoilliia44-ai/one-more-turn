@@ -7,12 +7,14 @@ export const V = { speed: 8, rpm: 9, steer: 10, gas: 11, flags: 12, drop: 13, sp
 export const SMALL = { wipe: 1, lamp: 2, stove: 4 }
 export const FLAG = { on: 1, brake: 2, lights: 4, horn: 8, braking: 16, back: 32, door: 64, lost: 128 }
 // A winch, 8 numbers: state (0 on the bumper, 1 in a hand, 2 loose, 3 hooked), place of the hook, length, tension 0..1, motor, who
-export const WINCH = 8, STOWED = 0, HELD = 1, LOOSE = 2, SET = 3, ROPE = 28
+export const WINCH = 8, STOWED = 0, HELD = 1, LOOSE = 2, SET = 3, ROPE = 34
 // A person, 20 numbers
 export const M = { used: 0, x: 1, y: 2, z: 3, yaw: 4, pitch: 5, flags: 6, seat: 7, speed: 8, item: 9, hp: 10, emote: 11, far: 12, pace: 13, hook: 14, look: 15, down: 16, talk: 17, wound: 18, state: 19 }          // state: 1 poisoned, 2 drunk, 4 smoking, 8 in the claws of the eagle
-export const BIT = { ground: 1, down: 2, van: 4, out: 8, wet: 16, use: 32 }
+// cab: walks in the camper's own space and leans with it
+export const BIT = { ground: 1, down: 2, van: 4, out: 8, wet: 16, use: 32, cab: 64 }
 
-// ---- The van, in its own metres: x right, y up from the floor, −z forward
+// ---- The van, in its own metres: x right, y up from the floor, −z forward. One of its metres is BIG metres of the world. WIDE: how far the door turns on its hinges
+export const BIG = 1.12, WIDE = 2.7
 export const WHEELS = [[-.98, -1.95], [.98, -1.95], [-.98, 1.8], [.98, 1.8]], RADIUS = .5, SPRING = { top: -.02, long: .54 }
 export const HOOKS = [{ x: 0, y: -.12, z: -3.28 }, { x: 0, y: -.12, z: 3.26 }], DOOR = { x: 1.12, z: -.62, half: .4 }
 export const SEATS = [{ x: -.55, y: .5, z: -1.82, yaw: 0, name: 'Кермо' }, { x: .55, y: .5, z: -1.82, yaw: 0, name: 'Місце поруч' }, { x: -.72, y: .5, z: -1.02, yaw: Math.PI, name: 'Диванчик' }, { x: -.72, y: .5, z: .24, yaw: 0, name: 'Диванчик' },
@@ -38,12 +40,14 @@ export const TYPES = {
   plank, log: { name: 'Колода', shape: 'log', size: [.3, 3.1], mass: 700, heavy: true }, hammer: { name: 'Молоток', shape: 'box', size: [.05, .035, .16], mass: 1.2 }, scrap: { name: 'Залізяка', shape: 'box', size: [.17, .02, .24], mass: 2.5 },
   stone: { name: 'Камінь', shape: 'rock', size: [.32], mass: 32, form: 1 }, slab: { name: 'Важкий камінь', shape: 'rock', size: [.42], mass: 55, form: 3 }, boulder: { name: 'Брила', shape: 'rock', size: [1.05], mass: 2100, form: 2, heavy: true },
   rubble: { name: 'Уламок скелі', shape: 'rock', size: [.58], mass: 420, form: 2, heavy: true }, wreck: { name: 'Стара машина', shape: 'box', size: [.84, .52, 2.02], mass: 1050, heavy: true },
-  cobble: { name: 'Кругляк', shape: 'rock', size: [.11], mass: 2.4, form: 4 }, door: { name: 'Двері кемпера', shape: 'box', size: [.42, .98, .04], mass: 18, part: 0 }, tail: { name: 'Задня стінка', shape: 'box', size: [1.05, 1, .06], mass: 34, part: 1, along: false },
+  cobble: { name: 'Кругляк', shape: 'rock', size: [.11], mass: 2.4, form: 4 }, door: { name: 'Двері кемпера', shape: 'box', size: [.47, 1.1, .045], mass: 18, part: 0 }, tail: { name: 'Задня стінка', shape: 'box', size: [1.17, 1.12, .07], mass: 34, part: 1, along: false },
   beer: { name: 'Пиво', shape: 'can', size: [.036, .065], mass: .5, eat: 4 }, smokes: { name: 'Цигарки', shape: 'box', size: [.045, .06, .02], mass: .1, eat: 0, smoke: true },
   oil: { name: 'Олива', shape: 'can', size: [.085, .12], mass: 1.8 }, fuel: { name: 'Каністра', shape: 'box', size: [.09, .17, .13], mass: 5 }, wheel: { name: 'Запаска', shape: 'can', size: [.4, .12], mass: 14 },
   meat, soda: { name: 'Газованка', shape: 'can', size: [.034, .06], mass: .35, eat: 15 }, kit: { name: 'Аптечка', shape: 'box', size: [.15, .1, .08], mass: 1.5, eat: 100 }, ball: { name: 'М’яч', shape: 'ball', size: [.12], mass: .45 },
   box: { name: 'Холодильник', shape: 'box', size: [.26, .17, .17], mass: 4 }, chair: { name: 'Стілець', shape: 'box', size: [.24, .3, .24], mass: 3 }, radio: { name: 'Радіо', shape: 'box', size: [.15, .1, .06], mass: 1.6 }
 }
+// What fits into one hand
+export const single = k => !k.along && k.mass < 3 && Math.max(...k.size) < .18
 // Which things there are. in: they start in the van, at: along the road { s, a }
 export const THINGS = [
   { type: 'log', road: 'log' }, { type: 'plank', road: 'pile', n: 0 }, { type: 'plank', road: 'pile', n: 1 }, { type: 'plank', road: 'pile', n: 2 },

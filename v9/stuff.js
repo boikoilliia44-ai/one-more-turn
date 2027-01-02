@@ -2,7 +2,7 @@
 import * as T from 'three'
 import * as W from './world.js'
 import { build, geometry, box, round, ball, pill, tube, ring, limb, slab, lathe, plate, canvas, paint, gloss, lump, AIR } from './shapes.js'
-import { TYPES, THINGS } from './kinds.js'
+import { BIG, TYPES, THINGS } from './kinds.js'
 import { doorLeaf, wheelShape } from './camper.js'
 import { boulder } from './land.js'
 
@@ -24,7 +24,7 @@ export function createThing(type, look = 0) {
   if (type === 'box') P.push([round(.52, .24, .34, .035, 2), '#3c86a0', 0, -.05, 0], [round(.54, .09, .36, .03, 2), '#f4efe2', 0, .12, 0], [limb([[-.24, .06, .18, .012], [-.24, .19, .18, .012], [.24, .19, .18, .012], [.24, .06, .18, .012]], 6), C.steel])
   if (type === 'chair') { for (const x of [-.2, .2]) P.push([limb([[x, -.3, -.2, .013], [x, .02, .16, .013]], 6), C.steel], [limb([[x, -.3, .18, .013], [x, .0, -.2, .013]], 6), C.steel], [limb([[x, -.06, .1, .013], [x, .36, .22, .013]], 6), C.steel], [round(.04, .025, .34, .01), C.wood, x * 1.12, .14, .02]); P.push([round(.4, .02, .38, .008), (x, y, z) => c.set(Math.floor((x + .2) * 12) % 2 ? '#e07a2f' : '#fff0d2'), 0, -.02, -.02, .06], [round(.4, .34, .02, .008), (x) => c.set(Math.floor((x + .2) * 12) % 2 ? '#e07a2f' : '#fff0d2'), 0, .2, .19, .28]) }
   if (type === 'radio') P.push([round(.3, .18, .11, .02, 2), '#8a4b2a'], [round(.13, .13, .02, .01), '#e7d8b4', -.07, 0, -.052], [round(.11, .035, .02, .005), '#ffd98a', .075, .035, -.052], [tube(.018, .018, .02, 10), C.steel, .05, -.035, -.058, R], [tube(.018, .018, .02, 10), C.steel, .1, -.035, -.058, R], [limb([[.12, .08, .03, .004], [.2, .3, .04, .003]], 4), C.steel])
-  if (type === 'door') { const m = doorLeaf([0, 0, 0, 0, 0, 0]), g = new T.Group(); m.position.set(-.4, -.885, 0); g.add(m); return g }
+  if (type === 'door') { const m = doorLeaf([0, 0, 0, 0, 0, 0]), g = new T.Group(); m.scale.setScalar(BIG); m.position.set(-.4 * BIG, -.885 * BIG, 0); g.add(m); return g }
   if (type === 'beer') P.push([tube(.036, .036, .1, 14), '#8a4a1c', 0, -.015, 0], [lathe([[.036, .035], [.034, .05], [.016, .07], [.014, .1], [0, .1]], 14), '#7a3f16'], [tube(.0365, .0365, .05, 14), '#f3e6c2', 0, -.015, 0], [tube(.037, .037, .012, 14), '#c23a26', 0, -.015, 0], [tube(.016, .016, .012, 10), '#d9b04a', 0, .104, 0])
   if (type === 'smokes') P.push([round(.09, .115, .036, .005), '#f2ead6', 0, 0, 0], [round(.091, .04, .037, .004), '#b8392b', 0, .022, 0], [tube(.006, .006, .03, 6), '#fff8ea', -.02, .066, 0], [tube(.006, .006, .024, 6), '#e0a458', .004, .066, 0])
   if (type === 'wreck') {
